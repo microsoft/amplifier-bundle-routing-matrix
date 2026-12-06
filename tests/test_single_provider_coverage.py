@@ -112,7 +112,7 @@ PROVIDER_MODELS: dict[str, list[str]] = {
     "github-copilot": [
         "claude-opus-5",
         "claude-sonnet-5",
-        "claude-haiku-4.5",
+        "claude-haiku-5.5",
         "gpt-5.6-terra",
         "gpt-5.6-luna",
         "gpt-5.5",
