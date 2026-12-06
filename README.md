@@ -149,6 +149,12 @@ This supersedes the September Sol pause. Role ordering and efforts are retained;
 this is an opportunistic model refresh, not evidence of a comparative eval win.
 Legacy Terra remains only in caller classification and historical examples.
 
+### December 2026 Copilot pin update
+
+GitHub Copilot fast (and economy vision) pins move from `claude-haiku-4.5` to
+`claude-haiku-5.5`; economy general, coding and ui-coding move to `gpt-6-luna`.
+Copilot Sol pins move from `gpt-6.1-sol` to `gpt-6.2-sol`.
+
 The `openai` preset canonicalizes the ChatGPT backend through the same provider
 family aliases as model selection. When no curated candidate fits the caller's
 ceiling, in-family substitution preserves the caller's exact model and effort,

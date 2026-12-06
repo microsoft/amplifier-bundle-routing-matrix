@@ -306,7 +306,7 @@
     "fast": [
       {
         "config": {},
-        "model": "claude-haiku-4.5",
+        "model": "claude-haiku-5.5",
         "provider": "github-copilot"
       }
     ],
@@ -349,7 +349,7 @@
         "config": {
           "reasoning_effort": "xhigh"
         },
-        "model": "gpt-6.1-sol",
+        "model": "gpt-6.2-sol",
         "provider": "github-copilot"
       }
     ],
@@ -491,7 +491,7 @@
     "vision": [
       {
         "config": {},
-        "model": "claude-haiku-4.5",
+        "model": "claude-haiku-5.5",
         "provider": "github-copilot"
       }
     ],

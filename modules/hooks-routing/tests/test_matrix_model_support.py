@@ -471,7 +471,7 @@ def test_shipped_haiku_candidates_are_backend_qualified(path):
             if candidate["provider"] == "anthropic":
                 assert model == "claude-haiku-*" and config == {"extended_thinking": True}
             else:
-                assert model == "claude-haiku-4.5" and not config
+                assert model in {"claude-haiku-4.5", "claude-haiku-5.5"} and not config
 
 
 def test_seven_shipped_native_haiku_paths_are_retained():

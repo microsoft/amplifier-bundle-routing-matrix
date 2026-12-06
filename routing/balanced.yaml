@@ -123,7 +123,7 @@
 
 name: balanced
 description: "Quality/cost balance for mixed workloads. Curated by Amplifier Foundation team."
-updated: "2026-11-06"
+updated: "2026-12-03"
 
 roles:
   general:
@@ -163,7 +163,7 @@ roles:
         config:
           reasoning_effort: medium
       - provider: github-copilot
-        model: gpt-6.1-sol
+        model: gpt-6.2-sol
         config:
           reasoning_effort: medium
       - provider: ollama
@@ -188,7 +188,7 @@ roles:
             thinking_config:
               thinking_level: low
       - provider: github-copilot
-        model: claude-haiku-4.5
+        model: claude-haiku-5.5
         # Native Anthropic budget settings do not qualify Copilot protocol.
       - provider: github-copilot
         model: gpt-6-luna
@@ -234,7 +234,7 @@ roles:
         config:
           reasoning_effort: medium
       - provider: github-copilot
-        model: gpt-6.1-sol
+        model: gpt-6.2-sol
         config:
           reasoning_effort: medium
       - provider: ollama
@@ -277,7 +277,7 @@ roles:
         config:
           reasoning_effort: medium
       - provider: github-copilot
-        model: gpt-6.1-sol
+        model: gpt-6.2-sol
         config:
           reasoning_effort: medium
 
@@ -314,7 +314,7 @@ roles:
         model: "gemini-[3-9]*-pro"
         config: *pro_high
       - provider: github-copilot
-        model: gpt-6.1-sol
+        model: gpt-6.2-sol
         config:
           reasoning_effort: high
 
@@ -392,7 +392,7 @@ roles:
         model: "gemini-[3-9]*-pro"
         config: *pro_high
       - provider: github-copilot
-        model: gpt-6.1-sol
+        model: gpt-6.2-sol
         config:
           reasoning_effort: xhigh
 
@@ -550,7 +550,7 @@ roles:
         config:
           reasoning_effort: medium
       - provider: github-copilot
-        model: gpt-6.1-sol
+        model: gpt-6.2-sol
         config:
           reasoning_effort: medium
       - provider: github-copilot

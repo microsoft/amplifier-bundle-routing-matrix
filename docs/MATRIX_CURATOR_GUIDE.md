@@ -361,8 +361,9 @@ With a synthetic catalog containing native 4.5, its dated snapshot and 5.5:
 | `anthropic` / fast | exact `claude-haiku-4-5`, budget 32000 | `claude-haiku-*` → 5.5, `extended_thinking: true` |
 | `balanced` / fast, native fallback | exact native 4.5, budget 32000 | same glob/config → 5.5 |
 | `economy` / general, fast, coding, ui-coding, vision, native candidates | exact native 4.5, budget 32000 | same glob/config → 5.5 |
-| `balanced` / fast; `economy` / general, fast, coding, ui-coding, vision, Copilot candidates | exact `claude-haiku-4.5`, no manual-budget override | same pin/config |
-| `copilot` / fast | exact `claude-haiku-4.5`, no budget | same pin/config |
+| `balanced` / fast; `economy` / fast, vision, Copilot candidates | exact `claude-haiku-4.5`, no manual-budget override | same pin/config; since 2026-12-03 exact `claude-haiku-5.5` |
+| `economy` / general, coding, ui-coding, Copilot candidates | exact `claude-haiku-4.5`, no manual-budget override | exact `gpt-6-luna` since 2026-12-05 |
+| `copilot` / fast | exact `claude-haiku-4.5`, no budget | same pin/config; since 2026-12-03 exact `claude-haiku-5.5` |
 
 This restores automatic family selection for seven native candidates, with no
 fixed budget or effort. On 4.5-only inventories the glob selects native 4.5,
@@ -701,16 +702,17 @@ levels from the installed provider before pinning one.
 
 ### Provider-Specific Naming
 
-Different providers use different naming conventions for the **same underlying model**. Always use the provider's native format.
+These rows group model families. Providers may use different names
+or pin different versions. Always use the provider's native format.
 
 | Model | anthropic | openai | gemini | github-copilot |
 |-------|-----------|--------|--------|----------------|
 | Claude Sonnet 4.x | `claude-sonnet-*` (glob) | — | — | `claude-sonnet-4.6` (pin) |
 | Claude Opus 4.x | `claude-opus-*` (glob) | — | — | `claude-opus-4.8` (pin) |
-| Claude Haiku 4.x | `claude-haiku-*` (glob) | — | — | `claude-haiku-4.5` (pin) |
+| Claude Haiku | `claude-haiku-*` (glob) | — | — | `claude-haiku-5.5` (pin) |
 | GPT mid-tier (terra) | — | legacy caller classification only | — | no stock Terra pin |
 | GPT base / pre-5.6 migration fallback | — | `gpt-[0-9].[0-9]` (glob) | — | — |
-| GPT flagship (sol) | — | exact `gpt-6.1-sol` | — | exact `gpt-6.1-sol` |
+| GPT flagship (sol) | — | exact `gpt-6.1-sol` | — | exact `gpt-6.2-sol` |
 | GPT cheap-fast (luna) | — | `gpt-[6-9]*-luna` (glob, **no trailing `*`**) | — | exact `gpt-6-luna` |
 | GPT-5.x mini | — | `gpt-?.?-mini*` (glob) | — | pinned, e.g. `gpt-5.4-mini` |
 | Gemini Pro | — | — | `gemini-[3-9]*-pro-preview` (glob) | — |

@@ -1450,14 +1450,14 @@ async def test_custom_canonical_55_does_not_collapse_bundled_legacy_alias(tmp_pa
     copilot = provider("provider-github-copilot", "synthetic-copilot")
     data = inputs([native, copilot],
                   [inventory(native, ("claude-haiku-5-5",), state="fresh_complete"),
-                   inventory(copilot, ("claude-haiku-4.5",), state="fresh_complete")],
+                   inventory(copilot, ("claude-haiku-5.5",), state="fresh_complete")],
                   required_roles=("fast",))
     canonical = await custom.assess(Selection("github-copilot"), data)
     alias = await custom.assess(Selection("copilot"), data)
     assert canonical["matrix_id"] == "github-copilot" and alias["matrix_id"] == "copilot"
     assert role(canonical, "fast")["selection"]["model"] == "claude-haiku-5-5"
     assert role(canonical, "fast")["selection"]["config"] == {"reasoning_effort": "max"}
-    assert role(alias, "fast")["selection"]["model"] == "claude-haiku-4.5"
+    assert role(alias, "fast")["selection"]["model"] == "claude-haiku-5.5"
     assert role(alias, "fast")["selection"]["config"] == {}
     assert not canonical["execution_ready"] and not alias["execution_ready"]
     assert custom.describe(Selection("github-copilot"))["aliases"] == []
