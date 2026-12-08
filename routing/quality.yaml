@@ -121,7 +121,7 @@
 
 name: quality
 description: "Best available models. Prioritizes capability over cost."
-updated: "2026-11-06"
+updated: "2026-12-03"
 
 roles:
   general:
@@ -274,7 +274,7 @@ roles:
       - <<: *pro_security
         model: "gemini-[3-9]*-pro"
       - provider: github-copilot
-        model: gpt-6.1-sol
+        model: gpt-6.2-sol
         config:
           reasoning_effort: high
 

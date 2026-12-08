@@ -21,11 +21,12 @@
 
 name: copilot
 description: "GitHub Copilot-only routing. Strongest model per role across the Claude, GPT and Gemini families Copilot serves."
-updated: "2026-10-02"
+updated: "2026-12-03"
 
 # October catalog refresh: Claude 5.5, Sol 6.1 and advertised Sonnet vision.
 # This existing specialist is retained. The subsequent approved interim patch
 # also migrates Terra fallbacks in mixed matrices to Sol 6.1.
+# December 2026: Copilot Haiku pins move to claude-haiku-5.5 and Sol pins to gpt-6.2-sol.
 
 roles:
   general:
@@ -39,10 +40,9 @@ roles:
   fast:
     description: "Quick utility tasks — parsing, classification, file ops, bulk work"
     candidates:
-      # Keep this non-reasoning: the session-naming hook caps this role's output
-      # at 256 tokens, and reasoning tokens count against that budget.
+      # Leave reasoning_effort unset: session naming caps output at 256 tokens.
       - provider: github-copilot
-        model: claude-haiku-4.5
+        model: claude-haiku-5.5
 
   coding:
     description: "Code generation, implementation, debugging"
@@ -64,7 +64,7 @@ roles:
     description: "Vulnerability assessment, attack surface analysis, code auditing"
     candidates:
       - provider: github-copilot
-        model: gpt-6.1-sol
+        model: gpt-6.2-sol
         config:
           reasoning_effort: xhigh
 

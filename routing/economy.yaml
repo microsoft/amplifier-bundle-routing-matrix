@@ -12,6 +12,8 @@
 # 2026-10-02: approved opportunistic Terra -> Sol 6.1 migration keeps existing
 # role efforts but raises the model tier. Proper quality/cost evals follow.
 #
+# 2026-12-05: Copilot general, coding and ui-coding use gpt-6-luna.
+#
 # Schema:
 #   provider: Module mount name (e.g., "anthropic", "gemini", "github-copilot")
 #   model:    Exact model name or class-scoped glob. Copilot PINNED.
@@ -125,7 +127,7 @@
 
 name: economy
 description: "Budget-first routing. Cheap tier for utility roles, mid-tier where quality matters."
-updated: "2026-11-06"
+updated: "2026-12-05"
 
 roles:
   general:
@@ -149,8 +151,9 @@ roles:
             thinking_config:
               thinking_level: medium
       - provider: github-copilot
-        model: claude-haiku-4.5
-        # Native Anthropic budget settings do not qualify Copilot protocol.
+        model: gpt-6-luna
+        config:
+          reasoning_effort: medium
       - provider: ollama
         model: "*"
 
@@ -175,7 +178,7 @@ roles:
             thinking_config:
               thinking_level: low
       - provider: github-copilot
-        model: claude-haiku-4.5
+        model: claude-haiku-5.5
         # Native Anthropic budget settings do not qualify Copilot protocol.
       - provider: github-copilot
         model: gpt-6-luna
@@ -203,8 +206,9 @@ roles:
             thinking_config:
               thinking_level: medium
       - provider: github-copilot
-        model: claude-haiku-4.5
-        # Native Anthropic budget settings do not qualify Copilot protocol.
+        model: gpt-6-luna
+        config:
+          reasoning_effort: medium
       - provider: ollama
         model: "*"
 
@@ -227,8 +231,9 @@ roles:
             thinking_config:
               thinking_level: medium
       - provider: github-copilot
-        model: claude-haiku-4.5
-        # Native Anthropic budget settings do not qualify Copilot protocol.
+        model: gpt-6-luna
+        config:
+          reasoning_effort: max
 
   security-audit:
     description: "Vulnerability assessment, attack surface analysis, code auditing"
@@ -296,7 +301,7 @@ roles:
         config:
           reasoning_effort: medium
       - provider: github-copilot
-        model: gpt-6.1-sol
+        model: gpt-6.2-sol
         config:
           reasoning_effort: medium
 
@@ -329,7 +334,7 @@ roles:
       - <<: *pro_critique
         model: "gemini-[3-9]*-pro"
       - provider: github-copilot
-        model: gpt-6.1-sol
+        model: gpt-6.2-sol
         config:
           reasoning_effort: xhigh
 
@@ -442,7 +447,7 @@ roles:
             thinking_config:
               thinking_level: low
       - provider: github-copilot
-        model: claude-haiku-4.5
+        model: claude-haiku-5.5
         # Native Anthropic budget settings do not qualify Copilot protocol.
       - provider: openai
         model: "gpt-[6-9]*-luna"

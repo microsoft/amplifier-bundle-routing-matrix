@@ -114,7 +114,7 @@ def test_interim_openai_candidates_are_v6_and_terra_is_no_longer_selected():
                     assert candidate["model"] in {"gpt-6.1-sol", "gpt-[6-9]*-luna", "gpt-6-luna", "gpt-6-astra"}
                     checked += 1
                 if candidate["provider"] == "github-copilot" and candidate["model"].startswith("gpt-"):
-                    assert candidate["model"] in {"gpt-6.1-sol", "gpt-6-luna"}
+                    assert candidate["model"] in {"gpt-6.2-sol", "gpt-6-luna"}
     # Original candidates plus API image controllers in three shared strategies.
     assert checked == 49 + 26 + 3
 
