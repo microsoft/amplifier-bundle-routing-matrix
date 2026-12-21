@@ -93,24 +93,16 @@ the same pair yields `01-2027` with defaults. No routing date grammar is expande
 
 ### Haiku version compatibility
 
-Exact native Anthropic `claude-haiku-5-5` accepts `reasoning_effort` values
-`low`, `medium`, `high`, `xhigh`, `max`; unset effort retains the provider's
-medium/adaptive default. Manual thinking budgets and `between_tools` are refused.
-Native 4.5 still accepts manual budgets and rejects effort. Unknown/future IDs,
-aliases and unqualified backends refuse explicit effort/budgets with
-`HaikuCompatibilityError`, not silent stripping or model fallback.
+Per-model Haiku wire validation (effort levels, manual thinking budgets, and
+adaptive thinking constraints) is owned by `provider-anthropic`, not hardcoded
+in the routing hook, so future Haiku releases resolve cleanly via
+`claude-haiku-*`.
 
 Seven stock native Anthropic Haiku candidates use `claude-haiku-*` with
-`extended_thinking: true`, without a fixed budget or effort. They select 5.5 when
-listed, and retain 4.5 (including dated 4.5) on 4.5-only inventories. The updated
-provider encodes 4.5 as manual thinking with its default 32000 budget, and 5.5 as
-adaptive thinking with unset effort (vendor medium default).
-
-Adoption requires the updated routing/provider versions and the shipped matrix
-to win loading; custom shadowing files and explicit pins are not rewritten.
-Inherited or custom manual budgets still raise `HaikuCompatibilityError` if the
-glob selects 5.5, before fallback; routing never silently removes them or selects
-4.5 instead. Copilot pins/config remain unchanged. This is automatic family
+`extended_thinking: true`, without a fixed budget or effort. They track the
+latest Haiku listed by the provider and retain 4.5 (including dated 4.5) on
+4.5-only inventories. Custom shadowing files and explicit pins are not
+rewritten. Copilot pins/config remain unchanged. This is automatic family
 selection, not evidence of quality, cost, native computer-use support or entitlement.
 See the [curator change table](docs/MATRIX_CURATOR_GUIDE.md#haiku-version-and-backend-compatibility).
 
@@ -309,7 +301,7 @@ Per-delegate `model_role` overrides (e.g. `delegate(agent="...", model_role="res
 
 ## Knob-consistent delegation
 
-**Status (2026-09-02): PROVEN WIN on OpenAI roots, and now DEFAULT ON for the `openai` matrix.** Measured (lane `l1-knob-consistent-routing`, `DONE.json` + `ai-notes/w2-s3-three-knob-presets/ROUTING-PROPOSAL.md`; S3 n=3/arm): `gpt-5.6-sol` call share **27.8% → 0.0%**, cost **−29.7%** (S3 median) / **−55.9%** (S1), wall **−16.2%**, quality flat. This treatment is scoped to **OpenAI-family roots**; no equivalent inheritance measurement exists for other families (the **Anthropic guardrail**: no evidence, no default inheritance change). The subsequent Haiku compatibility update above is a separate selection/config change, not an inheritance treatment or comparative model win.
+**Status (2026-09-02): PROVEN WIN on OpenAI roots, and now DEFAULT ON for the `openai` matrix.** Measured (lane `l1-knob-consistent-routing`, `DONE.json` + `ai-notes/w2-s3-three-knob-presets/ROUTING-PROPOSAL.md`; S3 n=3/arm): `gpt-5.6-sol` call share **27.8% → 0.0%**, cost **−29.7%** (S3 median) / **−55.9%** (S1), wall **−16.2%**, quality flat. This treatment is scoped to **OpenAI-family roots**; no equivalent inheritance measurement exists for other families (the **Anthropic guardrail**: no evidence, no default inheritance change).
 
 **The problem this solves.** A session pins its model and effort for the **root only**. Sub-agents are routed by the matrix, so the dial you chose governs only the root's own work. Measured on real runs: a `gpt-5.6-terra` tree sent **85–96%** of its LLM calls to `gpt-5.6-sol`; a `claude-haiku-4-5` cell billed **$2.225** with 26 of 49 calls on sol; `gpt-5.6-luna` costs **$1.5** when it delegates to sol versus **$0.48–0.78** when it does not. Choosing a cheap tier does not buy a cheap tree.
 
@@ -325,7 +317,7 @@ Per-delegate `model_role` overrides (e.g. `delegate(agent="...", model_role="res
 
 Levels 1 and 2 stay strictly above level 3, so an author who deliberately pinned a specialist model still gets one. Inheritance is a default, never a ceiling on explicit intent.
 
-**Scoped by matrix, off unless the resolver can determine the caller's own model.** A matrix must carry a `preset:` block *and* the resolution must be able to determine the caller's own model. `openai.yaml` and its two additive exact-module profiles carry the same block. Every other pre-existing matrix still has no `preset:` key and resolves byte-identically — asserted by `tests/test_default_resolution_unchanged.py`, plus `modules/hooks-routing/tests/test_knob_consistent_routing.py::TestDefaultBehaviourUnchanged::test_anthropic_matrix_has_no_preset_block` and `::test_anthropic_root_resolution_unchanged_vs_pre_50_matrix` naming the Anthropic guardrail directly. New profile policy equivalence and constraint behavior are separately checked in `tests/test_catalog_v1.py`; the old eight golden entries are not regenerated.
+**Scoped by matrix, off unless the resolver can determine the caller's own model.** A matrix must carry a `preset:` block *and* the resolution must be able to determine the caller's own model. `openai.yaml` and its two additive exact-module profiles carry the same block. Every other pre-existing matrix still has no `preset:` key and resolves identically without caller context — asserted by `tests/test_default_resolution_unchanged.py`, plus `modules/hooks-routing/tests/test_knob_consistent_routing.py::TestDefaultBehaviourUnchanged::test_anthropic_matrix_has_no_preset_block` and `::test_anthropic_root_resolution_unchanged_vs_pre_50_matrix` naming the Anthropic guardrail directly. New profile policy equivalence and constraint behavior are separately checked in `tests/test_catalog_v1.py`.
 
 ```yaml
 # routing/openai.yaml -- shipped, DEFAULT ON

@@ -13,7 +13,7 @@ from typing import Any, NamedTuple
 
 import yaml
 
-from .haiku_compatibility import EFFORT_KEYS, haiku_config_errors, may_select_haiku, require_haiku_config
+EFFORT_KEYS = ("effort", "reasoning_effort")
 
 # ---------------------------------------------------------------------------
 # Where a matrix actually came from (shadowing observability)
@@ -447,9 +447,9 @@ def validate_matrix_config(
 # "is this value legal for this provider?" but "will this target act on this
 # KEY at all?"
 #
-# Haiku's former family-wide inert-key row is replaced by concrete compatibility
-# in haiku_compatibility.py. Only the provider-wide Gemini inert rule remains;
-# incompatible Haiku intent is a refusal, not an automatically removed key.
+# Provider-level model wire validation (e.g., Haiku effort/thinking rules) is
+# owned by the provider module itself (`provider-anthropic`), not the routing
+# hook. Only the provider-wide Gemini inert-key rule remains here.
 
 # provider-gemini's effort -> thinking_level ladder, mirrored here so the
 # remediation can name the EXACT level a given effort value targets rather
@@ -553,8 +553,7 @@ class InertKeyRule(NamedTuple):
     remediation: Callable[[str, Any], str]
 
 
-# Provider-wide inert keys only. Haiku uses shared concrete compatibility;
-# explicit effort/manual budget intent is refused, never silently stripped.
+# Provider-wide inert keys only; per-model wire validation belongs in providers.
 INERT_CONFIG_RULES: tuple[InertKeyRule, ...] = (
     InertKeyRule(
         provider="gemini",
@@ -581,11 +580,8 @@ def inert_config_rule(
         The matching :class:`InertKeyRule`, or ``None`` when this guard has
         no evidence that the key is inert for this candidate.
     """
+    del qualified  # retained for backwards compatibility with callers
     if not isinstance(provider, str) or not isinstance(key, str):
-        return None
-    if not qualified and may_select_haiku(model):
-        # A policy provider string can be an arbitrary instance ID. Preserve
-        # Haiku intent until its actual model/module compatibility is known.
         return None
     model_needle = model.lower() if isinstance(model, str) else ""
     provider_needle = provider.lower()
@@ -632,12 +628,6 @@ def validate_matrix_inert_config(matrix: dict[str, Any]) -> list[str]:
 
             provider = candidate.get("provider", "")
             model = candidate.get("model", "")
-            errors.extend(
-                f"Role '{role_name}' candidate {i} ({provider}/{model}): {error}"
-                for error in haiku_config_errors(
-                    provider.removeprefix("provider-"), model, cfg, policy=True,
-                )
-            )
             for key in cfg:
                 rule = inert_config_rule(provider, model, key)
                 if rule is None:
@@ -675,20 +665,6 @@ def strip_inert_config(
         is nothing to strip the ORIGINAL object is returned, so a clean matrix
         costs no copy.
     """
-    # Unlike a known-inert Gemini key, Haiku intent is never silently removed.
-    # Patterns/instance IDs are checked later against the actual selected mount.
-    for role_data in (matrix.get("roles") or {}).values():
-        if not isinstance(role_data, dict):
-            continue
-        for candidate in role_data.get("candidates") or []:
-            if not isinstance(candidate, dict):
-                continue
-            cfg = candidate.get("config")
-            if isinstance(cfg, dict):
-                require_haiku_config(
-                    str(candidate.get("provider", "")).removeprefix("provider-"),
-                    candidate.get("model", ""), cfg, policy=True,
-                )
     errors = validate_matrix_inert_config(matrix)
     if not errors:
         return matrix, errors

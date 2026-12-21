@@ -6,6 +6,8 @@ import asyncio
 import inspect
 import logging
 import re
+from collections.abc import Mapping
+from dataclasses import replace
 from typing import Any
 
 from amplifier_foundation.model_patterns import (
@@ -15,7 +17,6 @@ from amplifier_foundation.model_patterns import (
     select_model_pattern,
 )
 
-from .haiku_compatibility import effective_haiku_effort, is_haiku, require_haiku_config
 from .matrix_loader import inert_config_rule
 
 logger = logging.getLogger(__name__)
@@ -556,8 +557,8 @@ async def resolve_model_role(
                 raise NoScopedRouteError("Final provider module provenance changed during resolution")
 
             # Foundation clones the selected mount, then shallow-updates config
-            # overrides. Check that effective config, not just the YAML knobs.
-            # Compatibility refusal is outside availability fallback handling.
+            # overrides. Check the effective config for nested effort clamping
+            # and deferred provider-wide inert-key guards.
             specs = [
                 s for s in _get_provider_specs(coordinator)
                 if (s.get("instance_id") or s.get("id") or s.get("module")) == matched_name
@@ -565,16 +566,32 @@ async def resolve_model_role(
             spec = specs[0] if len(specs) == 1 else None
             mounted_config = spec.get("config", {}) if spec else {}
             effective_config = {**mounted_config, **config}
+            candidate_clamp = (
+                replace(clamp_record) if clamp_record is not None else None
+            )
             if (
-                is_haiku(resolved_model) and clamp_record is not None
-                and not clamp_record.escalated
-                and (clamp_record.honored or clamp_record.reason == "effort unsupported on target model")
+                candidate_clamp is not None
+                and preset is not None
+                and caller_context is not None
+                and candidate_clamp.mode == "effort"
+            ):
+                candidate_honored = preset.supports_effort(model_pattern, provider_type)
+                candidate_clamp.honored = candidate_honored
+                candidate_clamp.reason = (
+                    "effort inherited"
+                    if candidate_honored
+                    else "effort unsupported on target model"
+                )
+            if (
+                candidate_clamp is not None
+                and not candidate_clamp.escalated
+                and candidate_clamp.honored
                 and caller_context is not None and caller_context.effort is not None
                 and config.get("reasoning_effort") == caller_context.effort
             ):
                 # Inherited expert settings survive Foundation's shallow clone.
-                # Complete caller clamping on the actual selected model/config,
-                # not a policy pattern. Do not resurrect replaced branches.
+                # Complete caller clamping on the actual selected model/config
+                # without resurrecting explicitly cleared branches.
                 extra = effective_config.get("extra_request_params")
                 output = extra.get("output_config") if isinstance(extra, dict) else None
                 if isinstance(output, dict) and output.get("effort") is not None:
@@ -582,10 +599,6 @@ async def resolve_model_role(
                         **extra, "output_config": {**output, "effort": caller_context.effort},
                     }}
                     effective_config = {**mounted_config, **config}
-            # Protocol qualification is stricter than family-name matching:
-            # unknown modules/aliases cannot impersonate native Anthropic.
-            backend = "anthropic" if spec and spec.get("module") == "provider-anthropic" else None
-            require_haiku_config(backend, resolved_model, effective_config)
             # Complete deferred provider-wide guards only with exact module
             # provenance. Policy keys/globs were not backend evidence.
             module = spec.get("module", "") if spec else ""
@@ -602,21 +615,6 @@ async def resolve_model_role(
                 if report_logs:
                     logger.error("%s REJECTED — %s %s", key, rule.reason,
                                  rule.remediation(resolved_model, value))
-            if clamp_record is not None and "haiku" in resolved_model.lower():
-                clamp_record.granted_model = resolved_model
-                clamp_record.granted_effort = effective_haiku_effort(effective_config)
-                # Only resolve the effort-mode record's pending compatibility.
-                # Off-ladder/missing caller decisions remain unhonored.
-                if clamp_record.reason == "effort unsupported on target model":
-                    clamp_record.honored = True
-                    clamp_record.reason = "effort inherited; concrete Haiku compatibility checked"
-                if (
-                    clamp_record.honored and not clamp_record.escalated
-                    and caller_context is not None and caller_context.effort is not None
-                    and clamp_record.granted_effort != caller_context.effort
-                ):
-                    clamp_record.honored = False
-                    clamp_record.reason = "explicit expert output_config clears inherited effort"
 
             # Optional operation consumers qualify the complete concrete choice,
             # after inherited/clamped knobs, before committing the winner.
@@ -633,12 +631,38 @@ async def resolve_model_role(
                     observe("operation_incompatible", role, candidate, matched_name)
                     continue
 
+            # Finalize and emit the clamp record only for the accepted winner,
+            # leaving the baseline clamp_record untouched across rejected candidates.
+            if candidate_clamp is not None:
+                if candidate_clamp.granted_model is not None or caller_context is not None:
+                    candidate_clamp.granted_model = resolved_model
+                if preset is not None and (
+                    candidate_clamp.honored or candidate_clamp.mode == "effort"
+                ):
+                    effort_key = preset.effort_key_for(provider_type)
+                    raw_effort = config.get(effort_key)
+                    candidate_clamp.granted_effort = (
+                        str(raw_effort) if raw_effort is not None else None
+                    )
+                extra = effective_config.get("extra_request_params")
+                if isinstance(extra, Mapping) and "output_config" in extra:
+                    output = extra["output_config"]
+                    effective_effort = output.get("effort") if isinstance(output, Mapping) else None
+                    if (
+                        candidate_clamp.honored and not candidate_clamp.escalated
+                        and caller_context is not None and caller_context.effort is not None
+                        and effective_effort != caller_context.effort
+                    ):
+                        candidate_clamp.granted_effort = effective_effort
+                        candidate_clamp.honored = False
+                        candidate_clamp.reason = "explicit expert output_config clears inherited effort"
+
             # Report only for the role that actually resolved -- a record for
             # a role that fell through would describe a decision nothing
             # acted on. Emit, never inject.
-            if clamp_record is not None and on_clamp is not None:
+            if candidate_clamp is not None and on_clamp is not None:
                 try:
-                    await on_clamp(clamp_record)
+                    await on_clamp(candidate_clamp)
                 except Exception:  # pragma: no cover - reporting must not break routing
                     if report_logs:
                         logger.warning("routing clamp reporting failed", exc_info=True)

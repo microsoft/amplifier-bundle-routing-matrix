@@ -68,8 +68,6 @@ import logging
 from dataclasses import dataclass, field
 from typing import Any
 
-from .haiku_compatibility import haiku_effort_support, is_haiku
-
 logger = logging.getLogger(__name__)
 
 # The four inheritance modes (ROUTING-PROPOSAL.md section 3.2).
@@ -90,8 +88,8 @@ VALID_ON_EXHAUSTED = ("fall_back", "error")
 # hygiene test. One spelling, every family.
 CANONICAL_EFFORT_KEY = "reasoning_effort"
 
-# Optional custom non-Haiku exclusions. Haiku uses shared concrete compatibility
-# instead of a family wildcard that would erase native 5.5 caller intent.
+# Optional custom exclusions for models that accept no effort parameter.
+# Provider-level model validation belongs in the provider modules themselves.
 DEFAULT_EFFORT_UNSUPPORTED: tuple[str, ...] = ()
 
 
@@ -170,9 +168,8 @@ class Preset:
         return self.effort_keys.get(family, CANONICAL_EFFORT_KEY)
 
     def supports_effort(self, model: str, backend: str | None = None) -> bool:
-        """Haiku support needs an exact model/backend, never a family glob."""
-        if is_haiku(model):
-            return haiku_effort_support(model, backend) is True
+        """True unless *model* matches an entry in ``self.effort_unsupported``."""
+        del backend  # retained for backwards compatibility with callers
         lowered = model.lower()
         return not any(
             fnmatch.fnmatch(lowered, pat.lower()) for pat in self.effort_unsupported
@@ -439,7 +436,7 @@ def validate_preset(matrix_file: dict[str, Any]) -> list[str]:
                     )
 
     # Rule: effort must be spelled canonically, and must not be declared on a
-    # model that has no effort parameter (measured: haiku carries none).
+    # model explicitly listed in preset.effort_unsupported.
     for family, key in preset.effort_keys.items():
         if key != CANONICAL_EFFORT_KEY:
             errors.append(
@@ -457,7 +454,7 @@ def validate_preset(matrix_file: dict[str, Any]) -> list[str]:
             cfg = cand.get("config") or {}
             model = str(cand.get("model", ""))
             if (
-                CANONICAL_EFFORT_KEY in cfg and not is_haiku(model)
+                CANONICAL_EFFORT_KEY in cfg
                 and not preset.supports_effort(model, str(cand.get("provider", "")))
             ):
                 errors.append(
@@ -650,9 +647,7 @@ def _with_effort(
     key = preset.effort_key_for(family)
     model = str(out.get("model", ""))
 
-    # Haiku compatibility is decided AFTER concrete model/mount selection.
-    # An unsupported/unknown target must refuse, not erase inherited intent.
-    if not is_haiku(model) and not preset.supports_effort(model, family):
+    if not preset.supports_effort(model, family):
         cfg.pop(key, None)
     elif effort is not None:
         cfg[key] = effort

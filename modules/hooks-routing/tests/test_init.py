@@ -1127,30 +1127,25 @@ class TestUnsupportedEffortRejection:
         )
 
     @pytest.mark.asyncio
-    async def test_mount_raises_a_named_actionable_legacy_error(
-        self, tmp_path: Path, caplog: pytest.LogCaptureFixture
+    async def test_mount_preserves_explicit_haiku_effort_for_provider_validation(
+        self, tmp_path: Path
     ) -> None:
-        from amplifier_module_hooks_routing.haiku_compatibility import HaikuCompatibilityError
-
+        """Per-model Haiku wire validation belongs in provider-anthropic, not mount()."""
         bundle_root = self._haiku_effort_bundle(tmp_path)
         path = bundle_root / "routing" / "balanced.yaml"
-        path.write_text(path.read_text().replace("claude-haiku-*", "claude-haiku-4-5"))
+        path.write_text(path.read_text().replace("claude-haiku-*", "claude-haiku-5-6"))
         coordinator = _make_coordinator(providers={"provider-anthropic": MagicMock()})
         coordinator.register_capability = MagicMock()
 
-        with pytest.raises(HaikuCompatibilityError) as error:
-            await mount(
-                coordinator,
-                config={"default_matrix": "balanced", "_bundle_root": str(bundle_root)},
-            )
+        await mount(
+            coordinator,
+            config={"default_matrix": "balanced", "_bundle_root": str(bundle_root)},
+        )
 
-        blob = str(error.value)
-        assert "reasoning_effort" in blob
-        assert "claude-haiku-4-5" in blob
-        assert "REJECTED" in blob
-        # actionable: names the replacement knob AND its exact value
-        assert "thinking_budget_tokens" in blob
-        assert "32000" in blob
+        stored = _resolver_from(coordinator)._matrix_roles
+        haiku_cfg = stored["fast"]["candidates"][0]["config"]
+        assert haiku_cfg["reasoning_effort"] == "high"
+        assert haiku_cfg["temperature"] == 1.0
 
     @pytest.mark.asyncio
     async def test_clean_matrix_logs_no_rejection(

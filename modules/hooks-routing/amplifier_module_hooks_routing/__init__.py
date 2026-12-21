@@ -303,24 +303,16 @@ async def mount(coordinator: Any, config: dict[str, Any] | None = None) -> None:
 
     # --- Reject config keys the target will never act on ---
     # A DIFFERENT class from the value validation below, which structurally
-    # cannot catch EITHER shape of it. One table, two enforced rules:
+    # cannot catch an undeclared key:
     #
     #   * gemini (PROVIDER-keyed): `reasoning_effort` on a gemini candidate is
     #     an UNDECLARED key, so validate_matrix_config takes its explicit
     #     "undeclared key -- the open-key rule. Pass silently" branch
     #     (matrix_loader.py). The key rides into the effective matrix, is
     #     merged into the child provider's mount config, and is read by nobody
-    #     -- gemini consumes a closed set of 15 mount-config keys and no effort
+    #     -- gemini consumes a closed set of mount-config keys and no effort
     #     key is among them. The VALUE is irrelevant: every level is equally
     #     inert, because the read never happens.
-    #
-    #   * claude-haiku-* (MODEL-keyed): `reasoning_effort: high` on a haiku
-    #     candidate is a DECLARED key with a LEGAL value on an INSTALLED
-    #     provider, so it passes -- and is then collapsed to nothing when the
-    #     request is built, because Haiku resolves every effort above 'low' to
-    #     the same thinking budget. Measured consequence: anth-haiku-high
-    #     (n=702) and anth-haiku-medium (n=736) were byte-identical
-    #     configurations for a whole evaluation wave.
     #
     # Name it, then REMOVE it, so nothing downstream can carry a setting the
     # target ignored and report it as applied.

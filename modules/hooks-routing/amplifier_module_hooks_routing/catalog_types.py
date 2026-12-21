@@ -10,10 +10,37 @@ from types import MappingProxyType
 from typing import Any
 
 from .knob_consistency import CallerContext
-from .haiku_compatibility import (
-    COMPATIBILITY_CONFIG_KEYS, COMPATIBILITY_SCALAR_TYPES, is_compatibility_leaf,
-)
 from .matrix_loader import validate_matrix_name
+
+COMPATIBILITY_CONFIG_KEYS = (
+    "effort",
+    "reasoning_effort",
+    "thinking_budget_tokens",
+    "thinking_budget",
+    "budget_tokens",
+    "thinking",
+    "thinking_mode",
+    "thinking_type",
+    "between_tools",
+    "extended_thinking",
+    "extra_request_params",
+)
+COMPATIBILITY_SCALAR_TYPES = {
+    "effort": (str,),
+    "reasoning_effort": (str,),
+    "thinking_mode": (str,),
+    "thinking_type": (str,),
+    "thinking_budget_tokens": (int,),
+    "thinking_budget": (int,),
+    "budget_tokens": (int,),
+    "extended_thinking": (bool,),
+    "between_tools": (bool, str),
+}
+
+
+def is_compatibility_leaf(value: Any, types: tuple[type, ...]) -> bool:
+    """Closed scalar shapes for snapshot compatibility_config leaves."""
+    return value is None or type(value) in types
 
 CATALOG_STATES = (
     "fresh_complete", "fresh_partial", "stale", "failed",

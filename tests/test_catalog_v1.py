@@ -978,6 +978,8 @@ SHIPPED_NATIVE_HAIKU_ROLES = (
     (("claude-haiku-5-5",), "claude-haiku-5-5"),
     (("claude-haiku-4-5-20251001", "claude-haiku-5-5", "claude-haiku-4-5"),
      "claude-haiku-5-5"),
+    (("claude-haiku-4-5", "claude-haiku-5-5", "claude-haiku-5-6"),
+     "claude-haiku-5-6"),
 ])
 async def test_shipped_native_haiku_catalog_matches_runtime(catalog, name, role_name, models, expected):
     p = provider("provider-anthropic", "synthetic-native",
@@ -1006,40 +1008,12 @@ async def test_shipped_native_haiku_catalog_matches_runtime(catalog, name, role_
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("name,role_name", SHIPPED_NATIVE_HAIKU_ROLES)
-async def test_shipped_native_haiku_catalog_inherited_budget_refuses(catalog, name, role_name):
-    from amplifier_module_hooks_routing.haiku_compatibility import HaikuCompatibilityError
-
-    p = provider("provider-anthropic", "synthetic-native",
-                 compatibility_config={"thinking_budget_tokens": 32000})
-    models = ("claude-haiku-4-5", "claude-haiku-5-5")
-    data = inputs([p], [inventory(p, models, state="fresh_complete")],
-                  required_roles=(role_name,))
-    effective = catalog.describe(Selection(name))["effective_policy"]
-    before = copy.deepcopy(effective)
-    coord, mounted, _, _ = runtime([p])
-    mounted[p.instance_id].list_models = AsyncMock(return_value=list(models))
-    available = []
-    coord.get_capability = lambda key: available.append if key == "provider.check_available" else None
-    with pytest.raises(HaikuCompatibilityError) as runtime_error:
-        await resolve_model_role(
-            [role_name, "general"], effective["roles"], mounted, coordinator=coord,
-        )
-    with pytest.raises(HaikuCompatibilityError) as catalog_error:
-        await catalog.assess(Selection(name), data)
-    assert runtime_error.value.code == catalog_error.value.code == "haiku_manual_thinking_forbidden"
-    assert runtime_error.value.model == catalog_error.value.model == "claude-haiku-5-5"
-    assert available == [p.instance_id]
-    assert dict(p.compatibility_config) == {"thinking_budget_tokens": 32000}
-    assert catalog.describe(Selection(name))["effective_policy"] == before
-
-
-@pytest.mark.asyncio
 @pytest.mark.parametrize("model,config", [
     *[(model, {"thinking_budget_tokens": 32000})
       for model in ("claude-haiku-4-5", "claude-haiku-4-5-20251001")],
     *[("claude-haiku-5-5", {"reasoning_effort": effort})
       for effort in ("low", "medium", "high", "xhigh", "max")],
+    ("claude-haiku-5-6", {"reasoning_effort": "high"}),
 ])
 async def test_custom_haiku_pins_shadow_stock_upgrade_without_rewrite(tmp_path, model, config):
     policy = yaml.safe_load((ROUTING / "balanced.yaml").read_text())
@@ -1049,7 +1023,7 @@ async def test_custom_haiku_pins_shadow_stock_upgrade_without_rewrite(tmp_path, 
     catalog = custom_catalog(tmp_path, policy, stem="balanced")
     original_bytes = (tmp_path / "balanced.yaml").read_bytes()
     p = provider("provider-anthropic", "synthetic-native")
-    data = inputs([p], [inventory(p, ("claude-haiku-4-5", "claude-haiku-5-5"), state="fresh_complete")],
+    data = inputs([p], [inventory(p, ("claude-haiku-4-5", "claude-haiku-5-5", "claude-haiku-5-6"), state="fresh_complete")],
                   required_roles=("fast",))
     effective = catalog.describe(Selection("balanced"))["effective_policy"]
     coord, mounted, _, _ = runtime([p])
@@ -1064,21 +1038,16 @@ async def test_custom_haiku_pins_shadow_stock_upgrade_without_rewrite(tmp_path, 
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("model,config,caller_effort,expected_error", [
-    *[("claude-haiku-5-5", {}, level, None)
+@pytest.mark.parametrize("model,config,caller_effort", [
+    *[("claude-haiku-5-5", {}, level)
       for level in ("low", "medium", "high", "xhigh", "max", None)],
-    ("claude-haiku-5-5", {}, "default", "haiku_effort_invalid"),
-    ("claude-haiku-4-5", {}, "high", "haiku_effort_unsupported"),
-    ("claude-haiku-6-1", {}, "high", "haiku_compatibility_unknown"),
-    ("claude-haiku-latest", {}, "high", "haiku_compatibility_unknown"),
-    ("claude-haiku-5-5", {"thinking_budget_tokens": 32000}, None, "haiku_manual_thinking_forbidden"),
-    ("claude-haiku-4-5", {"thinking_budget_tokens": 32000}, None, None),
+    ("claude-haiku-5-6", {}, "high"),
+    ("claude-haiku-5-6", {}, "xhigh"),
+    ("claude-haiku-4-5", {"thinking_budget_tokens": 32000}, None),
 ])
-async def test_haiku_runtime_catalog_same_immutable_config_or_error(
-    tmp_path, model, config, caller_effort, expected_error,
+async def test_haiku_runtime_catalog_parity_including_future_haiku_5_6(
+    tmp_path, model, config, caller_effort,
 ):
-    from amplifier_module_hooks_routing.haiku_compatibility import HaikuCompatibilityError
-
     policy = synthetic_policy([{"provider": "anthropic", "model": "claude-haiku-*"}],
                               preset={"delegation": {"inherit": "effort"}})
     catalog = custom_catalog(tmp_path, policy)
@@ -1095,34 +1064,24 @@ async def test_haiku_runtime_catalog_same_immutable_config_or_error(
     coord, mounted, _, _ = runtime([p])
     mounted[p.instance_id].list_models = AsyncMock(return_value=[model])
     effective = catalog.describe(Selection("synthetic"))["effective_policy"]
-    async def runtime_call():
-        return await resolve_model_role(
-            ["general"], effective["roles"], mounted, coordinator=coord,
-            caller_context=caller, preset=parse_preset(effective),
-            provider_module_allowlist=("provider-anthropic",),
-        )
-    if expected_error:
-        with pytest.raises(HaikuCompatibilityError) as runtime_error:
-            await runtime_call()
-        with pytest.raises(HaikuCompatibilityError) as catalog_error:
-            await catalog.assess(Selection("synthetic"), data)
-        assert runtime_error.value.code == catalog_error.value.code == expected_error
-        assert str(runtime_error.value) == str(catalog_error.value)
-    else:
-        resolved = await runtime_call()
-        spy = _ReportingSpy(raising=True)
-        logger = logging.getLogger("amplifier_module_hooks_routing.resolver")
-        logger.addHandler(spy)
-        try:
-            first = await catalog.assess(Selection("synthetic"), data)
-            second = await catalog.assess(Selection("synthetic"), data)
-        finally:
-            logger.removeHandler(spy)
-        assert first == second and spy.records == []
-        selected = role(first)["selection"]
-        assert {key: selected[key] for key in ("provider", "model", "config")} == resolved[0]
-        assert selected["instance_id"] == p.instance_id and selected["module"] == p.module
-        assert first["enforcement"]["status"] == "not_enforced" and not first["execution_ready"]
+    resolved = await resolve_model_role(
+        ["general"], effective["roles"], mounted, coordinator=coord,
+        caller_context=caller, preset=parse_preset(effective),
+        provider_module_allowlist=("provider-anthropic",),
+    )
+    spy = _ReportingSpy(raising=True)
+    logger = logging.getLogger("amplifier_module_hooks_routing.resolver")
+    logger.addHandler(spy)
+    try:
+        first = await catalog.assess(Selection("synthetic"), data)
+        second = await catalog.assess(Selection("synthetic"), data)
+    finally:
+        logger.removeHandler(spy)
+    assert first == second and spy.records == []
+    selected = role(first)["selection"]
+    assert {key: selected[key] for key in ("provider", "model", "config")} == resolved[0]
+    assert selected["instance_id"] == p.instance_id and selected["module"] == p.module
+    assert first["enforcement"]["status"] == "not_enforced" and not first["execution_ready"]
     assert dict(data.providers[0].compatibility_config) == config
     assert catalog.describe(Selection("synthetic"))["effective_policy"] == effective
 
@@ -1184,16 +1143,15 @@ async def test_effective_inherited_choice_evidence(tmp_path, choices, overrides,
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("pattern", ["*", "claude-*", "claude-haiku-*", "claude-haiku-5-5"])
+@pytest.mark.parametrize("pattern", ["*", "claude-*", "claude-haiku-*", "claude-haiku-5-6"])
 @pytest.mark.parametrize("module,model,expected", [
-    ("provider-anthropic", "claude-haiku-5-5", {"reasoning_effort": "high"}),
-    ("provider-gemini", "gemini-3.8-flash", {}),
-    ("provider-gemini", "claude-haiku-5-5", "haiku_compatibility_unknown"),
+    ("provider-anthropic", "claude-haiku-5-6", {"reasoning_effort": "high"}),
+    ("provider-gemini", "gemini-4-neon", {}),
 ])
 async def test_concrete_module_finishes_deferred_policy_checks(tmp_path, pattern, module, model, expected):
-    if module == "provider-gemini" and model == "gemini-3.8-flash" and pattern != "*":
-        pattern = "gemini-3.8-flash"
-    p = provider(module, "gemini", config_choices={"reasoning_effort": ["high"]})
+    if module == "provider-gemini" and pattern != "*":
+        pattern = "gemini-4-neon"
+    p = provider(module, "synthetic-mount", config_choices={"reasoning_effort": ["high"]})
     raw = synthetic_policy([{"provider": p.instance_id, "model": pattern,
                              "config": {"reasoning_effort": "high"}}])
     before = copy.deepcopy(raw)
@@ -1203,59 +1161,32 @@ async def test_concrete_module_finishes_deferred_policy_checks(tmp_path, pattern
     coord, mounted = await concrete_host(p, {})
     coord.register_capability("provider.check_available", lambda _: None)
     data = inputs([p], [inventory(p, (model,), state="fresh_complete")])
-    async def runtime_call():
-        return await resolve_model_role(
-            ["general"], effective["roles"], mounted, coordinator=coord,
-            preresolved_models={p.instance_id: [model]}, provider_module_allowlist=(module,),
-        )
-    if isinstance(expected, str):
-        from amplifier_module_hooks_routing.haiku_compatibility import HaikuCompatibilityError
-        with pytest.raises(HaikuCompatibilityError) as runtime_error:
-            await runtime_call()
-        with pytest.raises(HaikuCompatibilityError) as catalog_error:
-            await catalog.assess(Selection("synthetic"), data)
-        assert runtime_error.value.code == catalog_error.value.code == expected
-    else:
-        resolved = await runtime_call()
-        report = await catalog.assess(Selection("synthetic"), data)
-        assert resolved[0]["config"] == expected
-        assert {k: role(report)["selection"][k] for k in resolved[0]} == resolved[0]
+    resolved = await resolve_model_role(
+        ["general"], effective["roles"], mounted, coordinator=coord,
+        preresolved_models={p.instance_id: [model]}, provider_module_allowlist=(module,),
+    )
+    report = await catalog.assess(Selection("synthetic"), data)
+    assert resolved[0]["config"] == expected
+    assert {k: role(report)["selection"][k] for k in resolved[0]} == resolved[0]
     mounted[p.instance_id].list_models.assert_not_called()
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("override", [False, True])
-@pytest.mark.parametrize("model,knobs,code", [
-    ("claude-haiku-5-5", {"thinking": "enabled"}, "haiku_manual_thinking_forbidden"),
-    ("claude-haiku-5-5", {"thinking": "between_tools"}, "haiku_manual_thinking_forbidden"),
-    ("claude-haiku-5-5", {"thinking_type": "enabled"}, "haiku_manual_thinking_forbidden"),
-    ("claude-haiku-5-5", {"extra_request_params": {
-        "thinking": {"type": "enabled", "budget_tokens": 4096}}},
-     "haiku_manual_thinking_forbidden"),
-    ("claude-haiku-5-5", {"extra_request_params": {"thinking": {"type": "between_tools"}}},
-     "haiku_manual_thinking_forbidden"),
-    ("claude-haiku-5-5", {"extra_request_params": {"output_config": {"effort": "default"}}},
-     "haiku_effort_invalid"),
-    ("claude-haiku-5-5", {"extra_request_params": {
-        "thinking": {"type": "disabled"}, "output_config": {"effort": "max"}}},
-     "haiku_disabled_thinking_effort"),
-    ("claude-haiku-5-5", {"thinking": "disabled", "reasoning_effort": "xhigh"},
-     "haiku_disabled_thinking_effort"),
-    ("claude-haiku-4-5", {"extra_request_params": {"output_config": {"effort": "low"}}},
-     "haiku_effort_unsupported"),
+@pytest.mark.parametrize("model,knobs", [
     ("claude-haiku-4-5", {"extra_request_params": {
-        "thinking": {"type": "enabled", "budget_tokens": 4096}}}, None),
+        "thinking": {"type": "enabled", "budget_tokens": 4096}}}),
     ("claude-haiku-5-5", {"extra_request_params": {
-        "thinking": {"type": "adaptive"}, "output_config": {"effort": "high"}}}, None),
-    ("claude-haiku-5-5", {"thinking": None, "reasoning_effort": None}, None),
+        "thinking": {"type": "adaptive"}, "output_config": {"effort": "high"}}}),
+    ("claude-haiku-5-6", {"extra_request_params": {
+        "thinking": {"type": "adaptive"}, "output_config": {"effort": "xhigh"}}}),
+    ("claude-haiku-5-6", {"thinking": None, "reasoning_effort": None}),
 ])
-async def test_supported_encoders_runtime_catalog_parity(tmp_path, override, model, knobs, code):
+async def test_supported_encoders_runtime_catalog_parity(tmp_path, override, model, knobs):
     from amplifier_foundation.spawn_utils import ProviderPreference, apply_provider_preferences
-    from amplifier_module_hooks_routing.haiku_compatibility import HaikuCompatibilityError
 
     inherited, config = ({}, knobs) if override else (knobs, {})
     p = provider("provider-anthropic", "synthetic-native", compatibility_config=inherited)
-    # Arbitrary IDs and globs do not pretend to know the concrete backend at load.
     catalog = custom_catalog(tmp_path, synthetic_policy([
         {"provider": p.instance_id, "model": "claude-haiku-*", "config": config},
     ]))
@@ -1263,28 +1194,18 @@ async def test_supported_encoders_runtime_catalog_parity(tmp_path, override, mod
     before = copy.deepcopy(coord.config)
     effective = catalog.describe(Selection("synthetic"))["effective_policy"]
     data = inputs([p], [inventory(p, (model,), state="fresh_complete")])
-    async def runtime_call():
-        return await resolve_model_role(
-            ["general"], effective["roles"], mounted, coordinator=coord,
-            preresolved_models={p.instance_id: [model]},
-        )
-    if code:
-        with pytest.raises(HaikuCompatibilityError) as runtime_error:
-            await runtime_call()
-        with pytest.raises(HaikuCompatibilityError) as catalog_error:
-            await catalog.assess(Selection("synthetic"), data)
-        assert runtime_error.value.code == catalog_error.value.code == code
-        assert str(runtime_error.value) == str(catalog_error.value)
-    else:
-        selected = await runtime_call()
-        report = await catalog.assess(Selection("synthetic"), data)
-        assert {k: role(report)["selection"][k] for k in selected[0]} == selected[0]
-        child = apply_provider_preferences(coord.config, [ProviderPreference(**selected[0])])
-        assert child["providers"][0]["config"] == {
-            **inherited, **config, "default_model": model, "priority": 0,
-        }
-        if any(v is not None for v in knobs.values()):
-            assert role(report)["native_config_evidence"] == "unknown"
+    selected = await resolve_model_role(
+        ["general"], effective["roles"], mounted, coordinator=coord,
+        preresolved_models={p.instance_id: [model]},
+    )
+    report = await catalog.assess(Selection("synthetic"), data)
+    assert {k: role(report)["selection"][k] for k in selected[0]} == selected[0]
+    child = apply_provider_preferences(coord.config, [ProviderPreference(**selected[0])])
+    assert child["providers"][0]["config"] == {
+        **inherited, **config, "default_model": model, "priority": 0,
+    }
+    if any(v is not None for v in knobs.values()):
+        assert role(report)["native_config_evidence"] == "unknown"
     assert coord.config == before
 
 
@@ -1553,263 +1474,8 @@ def test_compatibility_snapshot_rejects_wrong_scalar_leaf_types(config):
 
 
 def test_compatibility_snapshot_default_and_all_explicit_clears():
-    from amplifier_module_hooks_routing.catalog_types import thaw
-    from amplifier_module_hooks_routing.haiku_compatibility import COMPATIBILITY_CONFIG_KEYS
+    from amplifier_module_hooks_routing.catalog_types import COMPATIBILITY_CONFIG_KEYS, thaw
 
     assert thaw(provider().compatibility_config) == {}
     clears = dict.fromkeys(COMPATIBILITY_CONFIG_KEYS)
     assert thaw(provider(compatibility_config=clears).compatibility_config) == clears
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("inherited", [False, True])
-@pytest.mark.parametrize("thinking,effort,code", [
-    ({"mode": "disabled"}, "max", "haiku_thinking_representation_unknown"),
-    ({"mode": "disabled"}, "xhigh", "haiku_thinking_representation_unknown"),
-    ({"mode": "disabled"}, "high", "haiku_thinking_representation_unknown"),
-    ({"mode": "adaptive"}, "high", "haiku_thinking_representation_unknown"),
-    ({"type": "adaptive", "mode": "disabled"}, "max", "haiku_thinking_representation_unknown"),
-    ({"type": "disabled", "mode": "adaptive"}, "high", "haiku_thinking_representation_unknown"),
-    ({"type": "synthetic-unknown"}, "high", "haiku_thinking_representation_unknown"),
-    ({"type": "disabled"}, "max", "haiku_disabled_thinking_effort"),
-    ({"type": "disabled"}, "high", None),
-    ({"type": "adaptive"}, "max", None),
-    ({"type": None, "mode": None}, None, None),
-])
-async def test_thinking_representation_is_not_qualified_by_choice_metadata(
-    tmp_path, inherited, thinking, effort, code,
-):
-    from amplifier_foundation.spawn_utils import ProviderPreference, apply_provider_preferences
-    from amplifier_module_hooks_routing.haiku_compatibility import HaikuCompatibilityError
-
-    knobs = {"extra_request_params": {
-        "thinking": thinking, "output_config": {"effort": effort},
-    }}
-    p = provider("provider-anthropic", compatibility_config=knobs if inherited else {},
-                 config_choices={
-                     **{f"extra_request_params.thinking.{k}": [v]
-                        for k, v in thinking.items() if v is not None},
-                     **({"extra_request_params.output_config.effort": [effort]} if effort else {}),
-                 })
-    catalog = custom_catalog(tmp_path, synthetic_policy([
-        {"provider": p.instance_id, "model": "claude-haiku-*",
-         "config": {} if inherited else knobs},
-    ]))
-    coord, mounted = await concrete_host(p, knobs if inherited else {})
-    before = copy.deepcopy(coord.config)
-    policy = catalog.describe(Selection("synthetic"))["effective_policy"]
-    data = inputs([p], [inventory(p, ("claude-haiku-5-5",), state="fresh_complete")])
-    async def resolve():
-        return await resolve_model_role(
-            ["general"], policy["roles"], mounted, coordinator=coord,
-            preresolved_models={p.instance_id: ["claude-haiku-5-5"]},
-        )
-    if code:
-        with pytest.raises(HaikuCompatibilityError) as runtime_error:
-            await resolve()
-        with pytest.raises(HaikuCompatibilityError) as catalog_error:
-            await catalog.assess(Selection("synthetic"), data)
-        assert runtime_error.value.code == catalog_error.value.code == code
-        assert str(runtime_error.value) == str(catalog_error.value)
-    else:
-        selected = await resolve()
-        report = await catalog.assess(Selection("synthetic"), data)
-        assert role(report)["native_config_evidence"] == report["compatibility"] == "verified"
-        child = apply_provider_preferences(coord.config, [ProviderPreference(**selected[0])])
-        assert child["providers"][0]["config"]["extra_request_params"] == knobs["extra_request_params"]
-        assert report["enforcement"]["status"] == "not_enforced" and not report["execution_ready"]
-    assert coord.config == before
-    mounted[p.instance_id].list_models.assert_not_called()
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("model,key,value,code", [
-    ("claude-haiku-5-5", "extended_thinking", {"value": "disabled"},
-     "haiku_thinking_representation_unknown"),
-    ("claude-haiku-4-5", "between_tools", {"value": True},
-     "haiku_thinking_representation_unknown"),
-    ("claude-haiku-5-5", "extended_thinking", "disabled",
-     "haiku_thinking_representation_unknown"),
-    ("claude-haiku-4-5", "between_tools", 1, "haiku_thinking_representation_unknown"),
-    ("claude-haiku-5-5", "extended_thinking", False, None),
-    ("claude-haiku-5-5", "extended_thinking", None, None),
-    ("claude-haiku-4-5", "between_tools", True, None),
-    ("claude-haiku-4-5", "between_tools", False, None),
-    ("claude-haiku-4-5", "between_tools", "between_tools", None),
-    ("claude-haiku-4-5", "between_tools", "disabled", None),
-    ("claude-haiku-4-5", "between_tools", None, None),
-    ("claude-haiku-5-5", "thinking", "disabled", None),
-    ("claude-haiku-5-5", "thinking_type", "disabled", None),
-    ("claude-haiku-5-5", "thinking_mode", "disabled", None),
-])
-async def test_effective_scalar_leaf_shapes_runtime_catalog_parity(tmp_path, model, key, value, code):
-    from amplifier_foundation.spawn_utils import ProviderPreference, apply_provider_preferences
-    from amplifier_module_hooks_routing.haiku_compatibility import HaikuCompatibilityError
-
-    knobs = {key: value}
-    if model == "claude-haiku-4-5":
-        knobs["thinking_budget_tokens"] = 32000
-    if code:
-        # Snapshot construction refuses malformed mount leaves; policy overrides
-        # must not bypass that shape boundary during runtime or assessment.
-        with pytest.raises(ValueError, match="compatibility_config"):
-            provider("provider-anthropic", compatibility_config=knobs)
-    inherited = {"thinking_budget_tokens": 4096} if model == "claude-haiku-4-5" else {}
-    p = provider("provider-anthropic", compatibility_config=inherited,
-                 config_choices={key: [str(value)], "thinking_budget_tokens": ["32000"]})
-    catalog = custom_catalog(tmp_path, synthetic_policy([
-        {"provider": p.instance_id, "model": "claude-haiku-*", "config": knobs},
-        {"provider": p.instance_id, "model": "claude-sonnet-5-5"},
-    ]))
-    coord, mounted = await concrete_host(p, {**inherited, "temperature": 1.0})
-    available = []
-    coord.register_capability("provider.check_available", available.append)
-    before = copy.deepcopy(coord.config)
-    policy = catalog.describe(Selection("synthetic"))["effective_policy"]
-    policy_before = copy.deepcopy(policy)
-    data = inputs([p], [inventory(p, (model,), state="fresh_complete")])
-    async def resolve():
-        return await resolve_model_role(
-            ["general", "fast"], policy["roles"], mounted, coordinator=coord,
-            preresolved_models={p.instance_id: [model]},
-        )
-    if code:
-        errors = []
-        for operation in (resolve, lambda: catalog.assess(Selection("synthetic"), data)):
-            try:
-                await operation()
-            except HaikuCompatibilityError as error:
-                errors.append(error)
-            else:
-                errors.append(None)
-        assert all(error is not None for error in errors), errors
-        assert errors[0].code == errors[1].code == code
-        assert errors[0].key == errors[1].key == key
-        assert str(errors[0]) == str(errors[1])
-    else:
-        selected = await resolve()
-        report = await catalog.assess(Selection("synthetic"), data)
-        assert report == await catalog.assess(Selection("synthetic"), data)
-        assert role(report)["native_config_evidence"] == report["compatibility"] == "verified"
-        assert {k: role(report)["selection"][k] for k in selected[0]} == selected[0]
-        assert role(report)["selection"]["module"] == p.module
-        child = apply_provider_preferences(coord.config, [ProviderPreference(**selected[0])])
-        assert child["providers"][0]["config"] == {
-            **before["providers"][0]["config"], **knobs, "default_model": model, "priority": 0,
-        }
-        assert report["enforcement"]["status"] == "not_enforced" and not report["execution_ready"]
-    assert available == [p.instance_id]
-    assert coord.config == before and policy == policy_before
-    mounted[p.instance_id].list_models.assert_not_called()
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("inherited", [False, True])
-@pytest.mark.parametrize("effort", ["high", "xhigh", "max"])
-@pytest.mark.parametrize("knobs,disabled", [
-    ({}, False),
-    ({"extended_thinking": None}, True),
-    ({"extended_thinking": False}, True),
-    *[({**lower, "extra_request_params": {"thinking": {"type": "adaptive"}}}, False)
-      for lower in (
-          {"extended_thinking": None}, {"extended_thinking": False},
-          {"thinking_type": "disabled"},
-      )],
-    ({"extended_thinking": True,
-      "extra_request_params": {"thinking": {"type": "disabled"}}}, True),
-])
-async def test_present_null_and_expert_thinking_runtime_catalog_parity(
-    tmp_path, inherited, effort, knobs, disabled,
-):
-    from amplifier_foundation.spawn_utils import ProviderPreference, apply_provider_preferences
-    from amplifier_module_hooks_routing.haiku_compatibility import HaikuCompatibilityError
-
-    mount_knobs = knobs if inherited else {}
-    override = {"reasoning_effort": effort, **({} if inherited else knobs)}
-    p = provider("provider-anthropic", compatibility_config=mount_knobs)
-    raw = synthetic_policy([
-        {"provider": p.instance_id, "model": "claude-haiku-*", "config": override},
-        {"provider": p.instance_id, "model": "claude-sonnet-5-5"},
-    ])
-    raw_before = copy.deepcopy(raw)
-    catalog = custom_catalog(tmp_path, raw)
-    policy = catalog.describe(Selection("synthetic"))["effective_policy"]
-    coord, mounted = await concrete_host(p, mount_knobs)
-    available = []
-    coord.register_capability("provider.check_available", available.append)
-    caller = CallerContext("anthropic", "claude-haiku-5-5", effort, p.instance_id)
-    data = inputs([p], [inventory(p, ("claude-haiku-5-5",), state="fresh_complete")],
-                  caller_context=caller)
-    before = copy.deepcopy(coord.config), copy.deepcopy(policy), copy.deepcopy(caller)
-
-    async def resolve():
-        return await resolve_model_role(
-            ["general", "fast"], policy["roles"], mounted, coordinator=coord,
-            preresolved_models={p.instance_id: ["claude-haiku-5-5"]}, caller_context=caller,
-        )
-
-    if disabled and effort in ("xhigh", "max"):
-        errors = []
-        for operation in (resolve, lambda: catalog.assess(Selection("synthetic"), data)):
-            with pytest.raises(HaikuCompatibilityError) as error:
-                await operation()
-            errors.append(error.value)
-        assert errors[0].code == errors[1].code == "haiku_disabled_thinking_effort"
-        assert str(errors[0]) == str(errors[1])
-    else:
-        selected = await resolve()
-        report = await catalog.assess(Selection("synthetic"), data)
-        assert report == await catalog.assess(Selection("synthetic"), data)
-        assert {k: role(report)["selection"][k] for k in selected[0]} == selected[0]
-        child = apply_provider_preferences(coord.config, [ProviderPreference(**selected[0])])
-        assert child["providers"][0]["config"] == {
-            **mount_knobs, **override, "default_model": "claude-haiku-5-5", "priority": 0,
-        }
-        assert report["enforcement"]["status"] == "not_enforced" and not report["execution_ready"]
-    assert available == [p.instance_id]  # neither candidate nor role fallback
-    assert (coord.config, policy, caller) == before
-    assert raw == raw_before
-    assert dict(p.compatibility_config) == mount_knobs
-    mounted[p.instance_id].list_models.assert_not_called()
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("replacement", [None, {}, {"thinking": {"type": "disabled"}}])
-@pytest.mark.parametrize("effort", ["high", "max"])
-async def test_shallow_expert_replacement_does_not_resurrect_adaptive_thinking(
-    tmp_path, replacement, effort,
-):
-    from amplifier_foundation.spawn_utils import ProviderPreference, apply_provider_preferences
-    from amplifier_module_hooks_routing.haiku_compatibility import HaikuCompatibilityError
-
-    mount_knobs = {"extended_thinking": None,
-                   "extra_request_params": {"thinking": {"type": "adaptive"}}}
-    override = {"extra_request_params": replacement, "reasoning_effort": effort}
-    p = provider("provider-anthropic", compatibility_config=mount_knobs)
-    catalog = custom_catalog(tmp_path, synthetic_policy([
-        {"provider": p.instance_id, "model": "claude-haiku-*", "config": override},
-    ]))
-    policy = catalog.describe(Selection("synthetic"))["effective_policy"]
-    coord, mounted = await concrete_host(p, mount_knobs)
-    before = copy.deepcopy(coord.config), copy.deepcopy(policy)
-    data = inputs([p], [inventory(p, ("claude-haiku-5-5",), state="fresh_complete")])
-
-    async def resolve():
-        return await resolve_model_role(
-            ["general"], policy["roles"], mounted, coordinator=coord,
-            preresolved_models={p.instance_id: ["claude-haiku-5-5"]},
-        )
-
-    if effort == "max":
-        for operation in (resolve, lambda: catalog.assess(Selection("synthetic"), data)):
-            with pytest.raises(HaikuCompatibilityError, match="haiku_disabled_thinking_effort"):
-                await operation()
-    else:
-        selected = await resolve()
-        report = await catalog.assess(Selection("synthetic"), data)
-        assert {k: role(report)["selection"][k] for k in selected[0]} == selected[0]
-        child = apply_provider_preferences(coord.config, [ProviderPreference(**selected[0])])
-        assert child["providers"][0]["config"]["extra_request_params"] == replacement
-        assert child["providers"][0]["config"]["extended_thinking"] is None
-    assert (coord.config, policy) == before
-    mounted[p.instance_id].list_models.assert_not_called()
