@@ -436,7 +436,7 @@ def validate_preset(matrix_file: dict[str, Any]) -> list[str]:
                     )
 
     # Rule: effort must be spelled canonically, and must not be declared on a
-    # model that has no effort parameter (measured: haiku carries none).
+    # model explicitly listed in preset.effort_unsupported.
     for family, key in preset.effort_keys.items():
         if key != CANONICAL_EFFORT_KEY:
             errors.append(

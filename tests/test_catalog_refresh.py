@@ -267,6 +267,43 @@ def test_quality_openai_efforts_never_invert_below_balanced():
         assert order[q_eff] >= order[b_eff], f"{role}: quality {q_eff} < balanced {b_eff}"
 
 
+def test_quality_anthropic_and_gemini_efforts_never_invert_below_balanced():
+    order = {None: 0, "none": 0, "minimal": 1, "low": 2, "medium": 3, "high": 4, "xhigh": 5, "max": 6}
+    quality_roles = matrix("quality")["roles"]
+    balanced_roles = matrix("balanced")["roles"]
+    for role in quality_roles:
+        if role == "image-gen":
+            continue
+        q_anth = next(c for c in quality_roles[role]["candidates"] if c["provider"] == "anthropic")
+        b_anth = next(c for c in balanced_roles[role]["candidates"] if c["provider"] == "anthropic")
+        q_anth_eff = (q_anth.get("config") or {}).get("reasoning_effort")
+        b_anth_eff = (b_anth.get("config") or {}).get("reasoning_effort")
+        assert order[q_anth_eff] >= order[b_anth_eff], (
+            f"anthropic/{role}: quality {q_anth_eff} < balanced {b_anth_eff}"
+        )
+
+        q_gem = next(c for c in quality_roles[role]["candidates"] if c["provider"] == "gemini")
+        b_gem = next(c for c in balanced_roles[role]["candidates"] if c["provider"] == "gemini")
+        q_gem_eff = (
+            (q_gem.get("config") or {})
+            .get("extra_request_params", {})
+            .get("thinking_config", {})
+            .get("thinking_level")
+        )
+        b_gem_eff = (
+            (b_gem.get("config") or {})
+            .get("extra_request_params", {})
+            .get("thinking_config", {})
+            .get("thinking_level")
+        )
+        assert q_gem_eff is not None and b_gem_eff is not None, (
+            f"gemini/{role}: missing thinking_level ({q_gem_eff!r} vs {b_gem_eff!r})"
+        )
+        assert order[q_gem_eff] >= order[b_gem_eff], (
+            f"gemini/{role}: quality {q_gem_eff} < balanced {b_gem_eff}"
+        )
+
+
 def test_copilot_claude_pins_held_at_55():
     for path in (ROOT / "routing").glob("*.yaml"):
         data = yaml.safe_load(path.read_text())

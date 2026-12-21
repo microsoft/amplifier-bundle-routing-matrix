@@ -7,6 +7,7 @@ import inspect
 import logging
 import re
 from collections.abc import Mapping
+from dataclasses import replace
 from typing import Any
 
 from amplifier_foundation.model_patterns import (
@@ -565,10 +566,26 @@ async def resolve_model_role(
             spec = specs[0] if len(specs) == 1 else None
             mounted_config = spec.get("config", {}) if spec else {}
             effective_config = {**mounted_config, **config}
+            candidate_clamp = (
+                replace(clamp_record) if clamp_record is not None else None
+            )
             if (
-                clamp_record is not None
-                and not clamp_record.escalated
-                and clamp_record.honored
+                candidate_clamp is not None
+                and preset is not None
+                and caller_context is not None
+                and candidate_clamp.mode == "effort"
+            ):
+                candidate_honored = preset.supports_effort(model_pattern, provider_type)
+                candidate_clamp.honored = candidate_honored
+                candidate_clamp.reason = (
+                    "effort inherited"
+                    if candidate_honored
+                    else "effort unsupported on target model"
+                )
+            if (
+                candidate_clamp is not None
+                and not candidate_clamp.escalated
+                and candidate_clamp.honored
                 and caller_context is not None and caller_context.effort is not None
                 and config.get("reasoning_effort") == caller_context.effort
             ):
@@ -598,19 +615,6 @@ async def resolve_model_role(
                 if report_logs:
                     logger.error("%s REJECTED — %s %s", key, rule.reason,
                                  rule.remediation(resolved_model, value))
-            if clamp_record is not None:
-                extra = effective_config.get("extra_request_params")
-                if isinstance(extra, Mapping) and "output_config" in extra:
-                    output = extra["output_config"]
-                    effective_effort = output.get("effort") if isinstance(output, Mapping) else None
-                    if (
-                        clamp_record.honored and not clamp_record.escalated
-                        and caller_context is not None and caller_context.effort is not None
-                        and effective_effort != caller_context.effort
-                    ):
-                        clamp_record.granted_effort = effective_effort
-                        clamp_record.honored = False
-                        clamp_record.reason = "explicit expert output_config clears inherited effort"
 
             # Optional operation consumers qualify the complete concrete choice,
             # after inherited/clamped knobs, before committing the winner.
@@ -627,12 +631,38 @@ async def resolve_model_role(
                     observe("operation_incompatible", role, candidate, matched_name)
                     continue
 
+            # Finalize and emit the clamp record only for the accepted winner,
+            # leaving the baseline clamp_record untouched across rejected candidates.
+            if candidate_clamp is not None:
+                if candidate_clamp.granted_model is not None or caller_context is not None:
+                    candidate_clamp.granted_model = resolved_model
+                if preset is not None and (
+                    candidate_clamp.honored or candidate_clamp.mode == "effort"
+                ):
+                    effort_key = preset.effort_key_for(provider_type)
+                    raw_effort = config.get(effort_key)
+                    candidate_clamp.granted_effort = (
+                        str(raw_effort) if raw_effort is not None else None
+                    )
+                extra = effective_config.get("extra_request_params")
+                if isinstance(extra, Mapping) and "output_config" in extra:
+                    output = extra["output_config"]
+                    effective_effort = output.get("effort") if isinstance(output, Mapping) else None
+                    if (
+                        candidate_clamp.honored and not candidate_clamp.escalated
+                        and caller_context is not None and caller_context.effort is not None
+                        and effective_effort != caller_context.effort
+                    ):
+                        candidate_clamp.granted_effort = effective_effort
+                        candidate_clamp.honored = False
+                        candidate_clamp.reason = "explicit expert output_config clears inherited effort"
+
             # Report only for the role that actually resolved -- a record for
             # a role that fell through would describe a decision nothing
             # acted on. Emit, never inject.
-            if clamp_record is not None and on_clamp is not None:
+            if candidate_clamp is not None and on_clamp is not None:
                 try:
-                    await on_clamp(clamp_record)
+                    await on_clamp(candidate_clamp)
                 except Exception:  # pragma: no cover - reporting must not break routing
                     if report_logs:
                         logger.warning("routing clamp reporting failed", exc_info=True)

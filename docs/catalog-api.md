@@ -260,9 +260,8 @@ ruff check .
 
 `tests/test_catalog_v1.py` covers pure operations, source/custom alias lineage,
 versions, immutability, scope exclusions, snapshot evidence, discovery labels and
-mount/resolver/lifecycle parity. The later Haiku compatibility update changes
-seven native selections and removes six unqualified Copilot budgets; only the
-economy vision budget entry changes in the original fixed-roster golden file.
+mount/resolver/lifecycle parity. Behavioral resolution invariants across all
+shipped matrices live in `tests/test_default_resolution_unchanged.py`.
 Model catalog audit honors exact profiles: an API-only
 catalog check does not claim ChatGPT-profile coverage.
 

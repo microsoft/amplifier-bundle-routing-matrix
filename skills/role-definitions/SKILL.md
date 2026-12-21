@@ -87,7 +87,7 @@ For agents whose primary output is code.
 
 #### `security-audit`
 - **Description:** Vulnerability assessment, attack surface analysis, code auditing
-- **Model tier:** Mid, code-specialized + high reasoning
+- **Model tier:** Heavy / Flagship (Claude Opus 5.6, GPT-6.3 Astra, Gemini 4 Neon / Argon) + high reasoning
 - **When to use:** The agent examines code or systems for security vulnerabilities, reviews authentication flows, assesses attack surfaces
 - **When NOT to use:** If the agent is doing general code review (use `critique`). If it's implementing security features (use `coding`)
 - **Example agents:** security-guardian
@@ -109,7 +109,7 @@ For agents whose primary value is in HOW they think.
 
 #### `critique`
 - **Description:** Analytical evaluation — finding flaws in existing work, not generating solutions
-- **Model tier:** Mid with extra-high reasoning effort
+- **Model tier:** Heavy / Flagship (Claude Opus 5.6, GPT-6.3 Astra, Gemini 4 Neon / Argon) with extra-high reasoning effort
 - **When to use:** The agent reviews, evaluates, or finds flaws in existing code, architecture, or plans
 - **When NOT to use:** If the agent builds something new (use `reasoning` or `coding`). If it checks for security vulnerabilities specifically (use `security-audit`)
 - **Example agents:** spec-reviewer, code-quality-reviewer, friction-detector
@@ -183,16 +183,16 @@ Every role maps to a unique (model-tier x reasoning-config) cell:
 ```
                 default reasoning        high reasoning         extra-high reasoning
              ┌──────────────────────┬──────────────────────┬──────────────────────┐
-  Heavy      │  creative            │  reasoning           │                      │
-  (Opus)     │  writing             │  research            │                      │
-             │  critical-ops        │                      │                      │
-             ├──────────────────────┼──────────────────────┼──────────────────────┤
-  Mid        │  general   coding    │  security-audit      │  critique            │
-  (Sonnet)   │  ui-coding           │                      │                      │
-             ├──────────────────────┤                      │                      │
-  Flash      │  fast     vision     │                      │                      │
-  (Haiku)    │                      │                      │                      │
-             ├──────────────────────┤                      │                      │
+  Heavy      │  creative            │  reasoning           │  critique            │
+  (Opus /    │  writing             │  research            │                      │
+   Astra /   │  critical-ops        │  security-audit      │                      │
+   Argon)    ├──────────────────────┼──────────────────────┼──────────────────────┤
+  Mid        │  general   vision    │  coding   ui-coding  │                      │
+  (Sonnet /  │                      │                      │                      │
+   Neon/Sol) ├──────────────────────┼──────────────────────┼──────────────────────┤
+  Flash      │  fast                │                      │                      │
+  (Haiku /   │                      │                      │                      │
+   Luna)     ├──────────────────────┤                      │                      │
   Specialized│  image-gen           │                      │                      │
              └──────────────────────┴──────────────────────┴──────────────────────┘
 ```

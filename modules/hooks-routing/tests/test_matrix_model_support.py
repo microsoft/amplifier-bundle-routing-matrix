@@ -273,3 +273,90 @@ async def test_explicit_custom_pin_overrides_stock_glob_unchanged(model, config)
     assert selected == [{"provider": "synthetic-native", "model": model, "config": config}]
     assert errors == [] and (stock, override) == before
     mounted["synthetic-native"].list_models.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_rejected_candidate_does_not_contaminate_next_candidate_clamp():
+    """A rejected candidate with cleared output_config must not break clamping on the winner."""
+    coord, mounted = host(models=["claude-sonnet-5-6", HAIKU_56])
+    roles = {
+        "general": {
+            "description": "general",
+            "candidates": [
+                {
+                    "provider": "anthropic",
+                    "model": "claude-sonnet-*",
+                    "config": {"extra_request_params": {"output_config": {}}},
+                },
+                {
+                    "provider": "anthropic",
+                    "model": HAIKU_56,
+                    "config": {"extra_request_params": {"output_config": {"effort": "high"}}},
+                },
+            ],
+        }
+    }
+    preset = Preset(inherit="effort")
+    caller = CallerContext("anthropic", "claude-opus-5-6", "low", "synthetic-native")
+    records = []
+
+    async def record(value):
+        records.append(value)
+
+    async def accept(candidate):
+        return candidate["model"] == HAIKU_56
+
+    selected = await resolve_model_role(
+        ["general"],
+        roles,
+        mounted,
+        coordinator=coord,
+        caller_context=caller,
+        preset=preset,
+        on_clamp=record,
+        candidate_accept=accept,
+    )
+    assert len(selected) == 1
+    assert selected[0]["model"] == HAIKU_56
+    assert selected[0]["config"]["reasoning_effort"] == "low"
+    assert selected[0]["config"]["extra_request_params"]["output_config"]["effort"] == "low"
+    assert len(records) == 1
+    assert records[0].granted_model == HAIKU_56
+    assert records[0].granted_effort == "low"
+    assert records[0].honored is True
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("inherited", [False, True])
+async def test_nested_output_config_effort_clamps_on_non_haiku_model(inherited):
+    """Generalized nested output_config.effort clamping applies to non-Haiku models too."""
+    knobs = {"extra_request_params": {"output_config": {"effort": "max"}}}
+    coord, mounted = host(
+        config=knobs if inherited else {},
+        models=["claude-sonnet-5-6"],
+    )
+    roles = matrix("claude-sonnet-*", {} if inherited else knobs)["roles"]
+    preset = Preset(inherit="effort")
+    caller = CallerContext("anthropic", "claude-sonnet-5-6", "low", "synthetic-native")
+    records = []
+
+    async def record(value):
+        records.append(value)
+
+    selected = await resolve_model_role(
+        ["general"],
+        roles,
+        mounted,
+        coordinator=coord,
+        caller_context=caller,
+        preset=preset,
+        on_clamp=record,
+    )
+    assert len(selected) == 1
+    assert selected[0]["model"] == "claude-sonnet-5-6"
+    assert selected[0]["config"]["reasoning_effort"] == "low"
+    assert selected[0]["config"]["extra_request_params"]["output_config"]["effort"] == "low"
+    assert len(records) == 1
+    assert records[0].granted_model == "claude-sonnet-5-6"
+    assert records[0].granted_effort == "low"
+    assert records[0].honored is True

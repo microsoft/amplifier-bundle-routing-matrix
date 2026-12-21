@@ -22,9 +22,9 @@ the load-bearing one -- it passes ONLY because the alias works, since no
 shipped matrix names that provider directly any more (and
 `test_no_matrix_names_the_chatgpt_backend_directly` pins that).
 
-The golden-fixture test in `test_default_resolution_unchanged.py` cannot catch
-this class. It resolves every matrix against a roster where EVERY provider is
-mounted at once, so a role always finds *some* candidate -- exactly the
+The full-roster behavioral tests in `test_default_resolution_unchanged.py` cannot
+catch this class. They resolve every matrix against a roster where EVERY provider
+is mounted at once, so a role always finds *some* candidate -- exactly the
 condition that hides a single-provider hole.
 
 WHAT IS DELIBERATELY EXEMPT

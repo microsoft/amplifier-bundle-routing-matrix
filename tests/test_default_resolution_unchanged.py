@@ -283,71 +283,187 @@ def test_single_provider_matrices_stay_within_their_family(
     asyncio.run(_check())
 
 
+def _effort_or_thinking(config: dict[str, Any]) -> str | None:
+    """Return the declared reasoning_effort or Gemini thinking_level, if any."""
+    if "reasoning_effort" in config:
+        return config["reasoning_effort"]
+    extra = config.get("extra_request_params")
+    if isinstance(extra, dict):
+        thinking = extra.get("thinking_config")
+        if isinstance(thinking, dict) and "thinking_level" in thinking:
+            return thinking["thinking_level"]
+    return None
+
+
 @pytest.mark.parametrize(
     ("matrix_name", "expected_winners"),
     [
         (
             "balanced.yaml",
             {
-                "general": ("gemini", "gemini-4-neon"),
-                "vision": ("gemini", "gemini-4-neon"),
-                "coding": ("anthropic", "claude-sonnet-5-6"),
-                "ui-coding": ("anthropic", "claude-sonnet-5-6"),
-                "security-audit": ("anthropic", "claude-opus-5-6"),
-                "reasoning": ("anthropic", "claude-opus-5-6"),
-                "critique": ("anthropic", "claude-opus-5-6"),
-                "creative": ("anthropic", "claude-opus-5-6"),
-                "writing": ("anthropic", "claude-opus-5-6"),
-                "research": ("anthropic", "claude-opus-5-6"),
-                "critical-ops": ("anthropic", "claude-opus-5-6"),
-                "fast": ("openai", "gpt-6-luna"),
+                "general": ("gemini", "gemini-4-neon", "medium"),
+                "vision": ("gemini", "gemini-4-neon", "medium"),
+                "coding": ("anthropic", "claude-sonnet-5-6", "high"),
+                "ui-coding": ("anthropic", "claude-sonnet-5-6", "high"),
+                "security-audit": ("anthropic", "claude-opus-5-6", "high"),
+                "reasoning": ("anthropic", "claude-opus-5-6", "high"),
+                "critique": ("anthropic", "claude-opus-5-6", "xhigh"),
+                "creative": ("anthropic", "claude-opus-5-6", "medium"),
+                "writing": ("anthropic", "claude-opus-5-6", "medium"),
+                "research": ("anthropic", "claude-opus-5-6", "high"),
+                "critical-ops": ("anthropic", "claude-opus-5-6", "medium"),
+                "fast": ("openai", "gpt-6-luna", "medium"),
             },
         ),
         (
             "quality.yaml",
             {
-                "general": ("gemini", "gemini-4-neon"),
-                "vision": ("gemini", "gemini-4-neon"),
-                "fast": ("openai", "gpt-6.2-sol"),
-                "coding": ("anthropic", "claude-opus-5-6"),
-                "ui-coding": ("anthropic", "claude-opus-5-6"),
-                "security-audit": ("anthropic", "claude-opus-5-6"),
-                "reasoning": ("anthropic", "claude-opus-5-6"),
-                "critique": ("anthropic", "claude-opus-5-6"),
-                "creative": ("anthropic", "claude-opus-5-6"),
-                "writing": ("anthropic", "claude-opus-5-6"),
-                "research": ("anthropic", "claude-opus-5-6"),
-                "critical-ops": ("anthropic", "claude-opus-5-6"),
+                "general": ("gemini", "gemini-4-neon", "high"),
+                "vision": ("gemini", "gemini-4-neon", "high"),
+                "fast": ("openai", "gpt-6.2-sol", "medium"),
+                "coding": ("anthropic", "claude-opus-5-6", "high"),
+                "ui-coding": ("anthropic", "claude-opus-5-6", "high"),
+                "security-audit": ("anthropic", "claude-opus-5-6", "xhigh"),
+                "reasoning": ("anthropic", "claude-opus-5-6", "xhigh"),
+                "critique": ("anthropic", "claude-opus-5-6", "xhigh"),
+                "creative": ("anthropic", "claude-opus-5-6", "high"),
+                "writing": ("anthropic", "claude-opus-5-6", "high"),
+                "research": ("anthropic", "claude-opus-5-6", "xhigh"),
+                "critical-ops": ("anthropic", "claude-opus-5-6", "high"),
             },
         ),
         (
             "economy.yaml",
             {
-                "general": ("openai", "gpt-6-luna"),
-                "fast": ("openai", "gpt-6-luna"),
-                "coding": ("openai", "gpt-6-luna"),
-                "ui-coding": ("openai", "gpt-6-luna"),
-                "vision": ("gemini", "gemini-4-hydrogen"),
+                "general": ("openai", "gpt-6-luna", "medium"),
+                "fast": ("openai", "gpt-6-luna", "medium"),
+                "coding": ("openai", "gpt-6-luna", "medium"),
+                "ui-coding": ("openai", "gpt-6-luna", "max"),
+                "security-audit": ("openai", "gpt-6.2-sol", "high"),
+                "reasoning": ("openai", "gpt-6.2-sol", "medium"),
+                "critique": ("openai", "gpt-6.2-sol", "xhigh"),
+                "creative": ("openai", "gpt-6.2-sol", "medium"),
+                "writing": ("openai", "gpt-6.2-sol", "medium"),
+                "research": ("openai", "gpt-6.2-sol", "medium"),
+                "vision": ("gemini", "gemini-4-hydrogen", "low"),
+                "critical-ops": ("openai", "gpt-6.2-sol", "medium"),
             },
         ),
     ],
     ids=["balanced", "quality", "economy"],
 )
 def test_multi_provider_priority_ordering_invariants(
-    matrix_name: str, expected_winners: dict[str, tuple[str, str]]
+    matrix_name: str, expected_winners: dict[str, tuple[str, str, str | None]]
 ) -> None:
-    """Multi-provider matrices pick the intended top-ranked provider/model per role."""
+    """Multi-provider matrices pick the intended top-ranked provider, model, and effort per role."""
     roles = _load_matrix(matrix_name).get("roles") or {}
 
     async def _check() -> None:
         coordinator, providers = _fake_host()
-        for role_name, (expected_provider, expected_model) in expected_winners.items():
+        for role_name, (
+            expected_provider,
+            expected_model,
+            expected_effort,
+        ) in expected_winners.items():
             resolved = await resolve_model_role(
                 [role_name], roles, providers, coordinator=coordinator
             )
-            assert (resolved[0]["provider"], resolved[0]["model"]) == (
+            actual = (
+                resolved[0]["provider"],
+                resolved[0]["model"],
+                _effort_or_thinking(resolved[0]["config"]),
+            )
+            assert actual == (
                 expected_provider,
                 expected_model,
+                expected_effort,
+            ), f"{matrix_name}/{role_name}: got {resolved[0]!r}"
+
+    asyncio.run(_check())
+
+
+@pytest.mark.parametrize(
+    ("matrix_name", "expected_winners"),
+    [
+        (
+            "anthropic.yaml",
+            {
+                "general": ("anthropic", "claude-sonnet-5-6", "medium"),
+                "fast": ("anthropic", "claude-haiku-5-5", None),
+                "coding": ("anthropic", "claude-sonnet-5-6", "medium"),
+                "ui-coding": ("anthropic", "claude-sonnet-5-6", "medium"),
+                "security-audit": ("anthropic", "claude-sonnet-5-6", "high"),
+                "reasoning": ("anthropic", "claude-opus-5-6", "high"),
+                "critique": ("anthropic", "claude-sonnet-5-6", "xhigh"),
+                "creative": ("anthropic", "claude-opus-5-6", "medium"),
+                "writing": ("anthropic", "claude-opus-5-6", "medium"),
+                "research": ("anthropic", "claude-opus-5-6", "high"),
+                "vision": ("anthropic", "claude-sonnet-5-6", "medium"),
+                "critical-ops": ("anthropic", "claude-opus-5-6", "medium"),
+            },
+        ),
+        (
+            "copilot.yaml",
+            {
+                "general": ("github-copilot", "claude-sonnet-5.5", "high"),
+                "fast": ("github-copilot", "claude-haiku-5.5", None),
+                "coding": ("github-copilot", "claude-opus-5.5", "xhigh"),
+                "ui-coding": ("github-copilot", "claude-opus-5.5", "xhigh"),
+                "security-audit": ("github-copilot", "gpt-6.2-sol", "xhigh"),
+                "reasoning": ("github-copilot", "claude-opus-5.5", "max"),
+                "critique": ("github-copilot", "claude-opus-5.5", "xhigh"),
+                "creative": ("github-copilot", "claude-opus-5.5", "high"),
+                "writing": ("github-copilot", "claude-opus-5.5", "high"),
+                "research": ("github-copilot", "claude-opus-5.5", "high"),
+                "vision": ("github-copilot", "claude-sonnet-5.5", "high"),
+                "critical-ops": ("github-copilot", "claude-opus-5.5", "xhigh"),
+            },
+        ),
+        (
+            "gemini.yaml",
+            {
+                "general": ("gemini", "gemini-4-neon", "medium"),
+                "fast": ("gemini", "gemini-4-hydrogen", "low"),
+                "coding": ("gemini", "gemini-4-neon", "high"),
+                "ui-coding": ("gemini", "gemini-4-neon", "high"),
+                "security-audit": ("gemini", "gemini-4-argon", "xhigh"),
+                "reasoning": ("gemini", "gemini-4-argon", "xhigh"),
+                "critique": ("gemini", "gemini-4-argon", "xhigh"),
+                "creative": ("gemini", "gemini-4-neon", "medium"),
+                "writing": ("gemini", "gemini-4-neon", "medium"),
+                "research": ("gemini", "gemini-4-argon", "xhigh"),
+                "vision": ("gemini", "gemini-4-neon", "medium"),
+                "critical-ops": ("gemini", "gemini-4-neon", "high"),
+            },
+        ),
+    ],
+    ids=["anthropic", "copilot", "gemini"],
+)
+def test_single_provider_tier_and_effort_invariants(
+    matrix_name: str, expected_winners: dict[str, tuple[str, str, str | None]]
+) -> None:
+    """Single-provider matrices pick the intended model tier and effort/thinking level per role."""
+    roles = _load_matrix(matrix_name).get("roles") or {}
+
+    async def _check() -> None:
+        coordinator, providers = _fake_host()
+        for role_name, (
+            expected_provider,
+            expected_model,
+            expected_effort,
+        ) in expected_winners.items():
+            resolved = await resolve_model_role(
+                [role_name], roles, providers, coordinator=coordinator
+            )
+            actual = (
+                resolved[0]["provider"],
+                resolved[0]["model"],
+                _effort_or_thinking(resolved[0]["config"]),
+            )
+            assert actual == (
+                expected_provider,
+                expected_model,
+                expected_effort,
             ), f"{matrix_name}/{role_name}: got {resolved[0]!r}"
 
     asyncio.run(_check())
