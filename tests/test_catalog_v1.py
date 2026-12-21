@@ -57,7 +57,7 @@ def provider(module="provider-openai", instance="synthetic-a", **kwargs):
                             availability="available", **kwargs)
 
 
-def inventory(p, models=("gpt-6.1-sol", "gpt-6-luna"), **kwargs):
+def inventory(p, models=("gpt-6.2-sol", "gpt-6.3-astra", "gpt-6-luna"), **kwargs):
     return CatalogSnapshot(p.module, p.instance_id, p.binding_id, p.binding_revision,
                            "inventory-v1", models=models, **kwargs)
 
@@ -100,7 +100,7 @@ def runtime(providers, agents=None, capabilities=None, own_prefs=None):
     mounted = {
         p.instance_id: SimpleNamespace(
             config={"priority": p.priority, "default_model": p.default_model},
-            list_models=AsyncMock(return_value=["gpt-6.1-sol", "gpt-6-luna", "synthetic-model"]),
+            list_models=AsyncMock(return_value=["gpt-6.2-sol", "gpt-6.3-astra", "gpt-6-luna", "synthetic-model"]),
             get_info=lambda: {"config_fields": []},
         ) for p in providers
     }
@@ -294,7 +294,7 @@ def test_catalog_binding_mismatch_is_not_family_equivalence():
 async def test_exact_pin_preserved_but_catalog_evidence_not_invented(catalog, state, compatibility):
     p = provider(config_choices={"reasoning_effort": ["high"]})
     report = await catalog.assess(Selection("openai-api"), inputs([p], [inventory(p, models=(), state=state)]))
-    assert role(report)["selection"]["model"] == "gpt-6.1-sol"
+    assert role(report)["selection"]["model"] == "gpt-6.2-sol"
     assert report["compatibility"] == compatibility
     assert report["execution_ready"] is False
 
@@ -373,7 +373,7 @@ async def test_optional_gap_does_not_poison_required_compatibility(catalog):
 async def test_native_image_generation_not_inferred_from_role_or_text_model(catalog):
     p = provider(config_choices={"reasoning_effort": ["high"]}, native_capabilities=["text"])
     report = await catalog.assess(Selection("openai-api"), inputs(
-        [p], [inventory(p, state="fresh_complete", model_capabilities={"gpt-6.1-sol": ["text"]})],
+        [p], [inventory(p, state="fresh_complete", model_capabilities={"gpt-6.2-sol": ["text"]})],
         required_roles=("image-gen",),
     ))
     assert report["compatibility"] == "incompatible"
@@ -528,13 +528,13 @@ def test_preparation_freezes_nested_inputs_and_detached_outputs(tmp_path):
 
 def test_snapshot_nested_choice_and_capability_data_is_immutable():
     choices = {"reasoning_effort": ["high"]}
-    capabilities = {"gpt-6.1-sol": ["text"]}
+    capabilities = {"gpt-6.2-sol": ["text"]}
     p = provider(config_choices=choices)
     snapshot = inventory(p, model_capabilities=capabilities)
     choices["reasoning_effort"].append("invalid")
-    capabilities["gpt-6.1-sol"].append("image-generation")
+    capabilities["gpt-6.2-sol"].append("image-generation")
     assert p.config_choices["reasoning_effort"] == ("high",)
-    assert snapshot.model_capabilities["gpt-6.1-sol"] == ("text",)
+    assert snapshot.model_capabilities["gpt-6.2-sol"] == ("text",)
     with pytest.raises(TypeError):
         p.config_choices["new"] = ()
 
@@ -812,7 +812,7 @@ async def test_known_unavailable_without_fallback_is_blocked_not_unknown(catalog
 async def test_native_adapter_negative_evidence_not_softened_by_stale_catalog(catalog):
     p = provider(config_choices={"reasoning_effort": ["high"]}, native_capabilities=("text",))
     report = await catalog.assess(Selection("openai-api"), inputs(
-        [p], [inventory(p, state="stale", model_capabilities={"gpt-6.1-sol": ["image-generation"]})],
+        [p], [inventory(p, state="stale", model_capabilities={"gpt-6.2-sol": ["image-generation"]})],
         required_roles=("image-gen",),
     ))
     assert report["compatibility"] == "incompatible"
@@ -900,7 +900,7 @@ def _model_intent_providers():
     choices = {"reasoning_effort": ["low", "medium", "high", "xhigh", "max"]}
     return [
         provider(instance="synthetic-luna", priority=0, default_model="gpt-6-luna", config_choices=choices),
-        provider(instance="synthetic-sol", priority=10, default_model="gpt-6.1-sol", config_choices=choices),
+        provider(instance="synthetic-sol", priority=10, default_model="gpt-6.2-sol", config_choices=choices),
     ]
 
 

@@ -36,7 +36,7 @@ SHIPPED_NATIVE_HAIKU = (
     ("economy", "fast", 1),
     ("economy", "coding", 1),
     ("economy", "ui-coding", 1),
-    ("economy", "vision", 3),
+    ("economy", "vision", 4),
 )
 
 

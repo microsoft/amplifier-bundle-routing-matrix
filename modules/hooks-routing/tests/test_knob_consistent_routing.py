@@ -789,7 +789,7 @@ class TestMountWithPreset:
         `disable_delegation_preset: true` on a terra root restores the
         matrix's own uninherited answer with no matrix edit required.
 
-        That answer is now `gpt-6.1-sol` after the approved interim migration.
+        That answer is now `gpt-6.3-astra` after the December 2026 refresh.
         What this test guards is the OPT-OUT
         mechanism -- that the flag stops the caller's knobs being inherited
         -- not which model the matrix happens to name."""
@@ -805,7 +805,7 @@ class TestMountWithPreset:
         )
         await _run_session_start(coordinator)
         assert agents["explorer"]["provider_preferences"][0]["model"] == (
-            "gpt-6.1-sol"
+            "gpt-6.3-astra"
         )
 
 
@@ -832,8 +832,8 @@ class TestShippedKnobConsistentMatrix:
         resolves), the preset is INERT -- cold resolution returns whatever the
         roles block says, untouched.
 
-        The expected model changed to `gpt-6.1-sol` on 2026-10-02 during
-        the approved opportunistic refresh.
+        The expected model changed to `gpt-6.3-astra` on 2026-12-21 during
+        the December 2026 routing refresh.
         That is a matrix change, not a preset change; the invariant under test
         -- "a preset does nothing without a caller" -- is unaffected."""
         import yaml
@@ -841,7 +841,7 @@ class TestShippedKnobConsistentMatrix:
         data = yaml.safe_load((ROUTING_DIR / "openai.yaml").read_text(encoding="utf-8"))
         assert parse_preset(data) is not None
         result = await resolve_model_role(["reasoning"], data["roles"], _providers())
-        assert result[0]["model"] == "gpt-6.1-sol"
+        assert result[0]["model"] == "gpt-6.3-astra"
         assert result[0]["config"][CANONICAL_EFFORT_KEY] == "xhigh"
 
     @pytest.mark.asyncio
@@ -871,7 +871,12 @@ class TestShippedKnobConsistentMatrix:
                 escalations=escalations,
             )
             assert result, f"role {role} resolved to nothing"
-            assert result[0]["model"] not in {"gpt-5.6-sol", "gpt-6.1-sol"}, (
+            assert result[0]["model"] not in {
+                "gpt-5.6-sol",
+                "gpt-6.1-sol",
+                "gpt-6.2-sol",
+                "gpt-6.3-astra",
+            }, (
                 f"role {role} still resolves to sol under a terra caller "
                 "-- the default-on preset did not clamp it"
             )
@@ -941,7 +946,7 @@ class TestShippedKnobConsistentMatrix:
         `gpt-5.6-sol` / xhigh caller still gets the matrix's own top candidate
         at full effort, rather than being pulled down a rung.
 
-        The approved October migration selects Sol 6.1 at the top rung;
+        The December 2026 refresh selects Astra 6.3 at the top rung;
         the caller's effort ceiling still applies."""
         import yaml
 
@@ -958,7 +963,7 @@ class TestShippedKnobConsistentMatrix:
             preset=preset,
             escalations=EscalationState(),
         )
-        assert result[0]["model"] == "gpt-6.1-sol"
+        assert result[0]["model"] == "gpt-6.3-astra"
         assert result[0]["config"][CANONICAL_EFFORT_KEY] == "xhigh"
 
     # `test_roles_block_is_identical_to_the_stock_openai_matrix` lived here. It

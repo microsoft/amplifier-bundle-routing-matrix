@@ -138,8 +138,8 @@
 #      selecting one, so it must still match a hand-pinned suffixed id.
 
 name: openai
-description: "Interim GPT-6+ routing for both OpenAI backends. Sol 6.1 replaces Terra; Luna tracks current clean IDs. Knob-consistent delegation preserves the caller's tier/effort ceiling."
-updated: "2026-10-07"
+description: "GPT-6+ routing for both OpenAI backends. Sol 6.2 handles everyday/coding roles, Astra 6.3 handles deep reasoning/audit/ops, and Luna tracks fast utility work. Knob-consistent delegation preserves the caller's tier/effort ceiling."
+updated: "2026-12-21"
 
 # ---------------------------------------------------------------------------
 # Knob-consistent delegation preset -- DEFAULT ON for this matrix.
@@ -186,7 +186,7 @@ roles:
     description: "Versatile catch-all, no specialization needed"
     candidates:
       - provider: openai
-        model: gpt-6.1-sol
+        model: gpt-6.2-sol
         config:
           reasoning_effort: high
 
@@ -202,7 +202,7 @@ roles:
     description: "Code generation, implementation, debugging"
     candidates:
       - provider: openai
-        model: gpt-6.1-sol
+        model: gpt-6.2-sol
         config:
           reasoning_effort: high
 
@@ -210,15 +210,15 @@ roles:
     description: "Frontend/UI code — components, layouts, styling, spatial reasoning"
     candidates:
       - provider: openai
-        model: "gpt-[6-9]*-luna"
+        model: gpt-6.2-sol
         config:
-          reasoning_effort: max
+          reasoning_effort: high
 
   security-audit:
     description: "Vulnerability assessment, attack surface analysis, code auditing"
     candidates:
       - provider: openai
-        model: gpt-6.1-sol
+        model: gpt-6.3-astra
         config:
           reasoning_effort: xhigh
 
@@ -226,7 +226,7 @@ roles:
     description: "Deep architectural reasoning, system design, complex multi-step analysis"
     candidates:
       - provider: openai
-        model: gpt-6.1-sol
+        model: gpt-6.3-astra
         config:
           reasoning_effort: xhigh
 
@@ -234,7 +234,7 @@ roles:
     description: "Analytical evaluation — finding flaws in existing work, not generating solutions"
     candidates:
       - provider: openai
-        model: gpt-6.1-sol
+        model: gpt-6.3-astra
         config:
           reasoning_effort: xhigh
 
@@ -242,7 +242,7 @@ roles:
     description: "Design direction, aesthetic judgment, high-quality creative output"
     candidates:
       - provider: openai
-        model: gpt-6.1-sol
+        model: gpt-6.2-sol
         config:
           reasoning_effort: high
 
@@ -250,7 +250,7 @@ roles:
     description: "Long-form content — documentation, marketing, case studies, storytelling"
     candidates:
       - provider: openai
-        model: gpt-6.1-sol
+        model: gpt-6.2-sol
         config:
           reasoning_effort: high
 
@@ -258,7 +258,7 @@ roles:
     description: "Deep investigation, information synthesis across multiple sources"
     candidates:
       - provider: openai
-        model: gpt-6.1-sol
+        model: gpt-6.3-astra
         config:
           reasoning_effort: xhigh
 
@@ -266,7 +266,7 @@ roles:
     description: "Understanding visual input — screenshots, diagrams, UI mockups"
     candidates:
       - provider: openai
-        model: gpt-6.1-sol
+        model: gpt-6.2-sol
         config:
           reasoning_effort: medium
 
@@ -276,7 +276,7 @@ roles:
     # image support or permission to borrow a different account for an image.
     candidates:
       - provider: openai
-        model: gpt-6.1-sol
+        model: gpt-6.2-sol
         config:
           reasoning_effort: high
           image_generation:
@@ -287,6 +287,6 @@ roles:
     description: "High-reliability operational tasks — infrastructure, orchestration, coordination"
     candidates:
       - provider: openai
-        model: gpt-6.1-sol
+        model: gpt-6.3-astra
         config:
           reasoning_effort: xhigh
