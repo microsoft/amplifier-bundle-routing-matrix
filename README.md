@@ -93,24 +93,16 @@ the same pair yields `01-2027` with defaults. No routing date grammar is expande
 
 ### Haiku version compatibility
 
-Exact native Anthropic `claude-haiku-5-5` accepts `reasoning_effort` values
-`low`, `medium`, `high`, `xhigh`, `max`; unset effort retains the provider's
-medium/adaptive default. Manual thinking budgets and `between_tools` are refused.
-Native 4.5 still accepts manual budgets and rejects effort. Unknown/future IDs,
-aliases and unqualified backends refuse explicit effort/budgets with
-`HaikuCompatibilityError`, not silent stripping or model fallback.
+Per-model Haiku wire validation (effort levels, manual thinking budgets, and
+adaptive thinking constraints) is owned by `provider-anthropic`, not hardcoded
+in the routing hook, so future Haiku releases resolve cleanly via
+`claude-haiku-*`.
 
 Seven stock native Anthropic Haiku candidates use `claude-haiku-*` with
-`extended_thinking: true`, without a fixed budget or effort. They select 5.5 when
-listed, and retain 4.5 (including dated 4.5) on 4.5-only inventories. The updated
-provider encodes 4.5 as manual thinking with its default 32000 budget, and 5.5 as
-adaptive thinking with unset effort (vendor medium default).
-
-Adoption requires the updated routing/provider versions and the shipped matrix
-to win loading; custom shadowing files and explicit pins are not rewritten.
-Inherited or custom manual budgets still raise `HaikuCompatibilityError` if the
-glob selects 5.5, before fallback; routing never silently removes them or selects
-4.5 instead. Copilot pins/config remain unchanged. This is automatic family
+`extended_thinking: true`, without a fixed budget or effort. They track the
+latest Haiku listed by the provider and retain 4.5 (including dated 4.5) on
+4.5-only inventories. Custom shadowing files and explicit pins are not
+rewritten. Copilot pins/config remain unchanged. This is automatic family
 selection, not evidence of quality, cost, native computer-use support or entitlement.
 See the [curator change table](docs/MATRIX_CURATOR_GUIDE.md#haiku-version-and-backend-compatibility).
 

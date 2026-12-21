@@ -97,14 +97,13 @@ class TestRuleTable:
         )
         assert inert_config_rule("ollama", "qwen3:32b", "reasoning_effort") is None
 
-    def test_haiku_is_not_subject_to_family_wide_stripping(self) -> None:
-        """Haiku compatibility is version/backend-aware and refuses intent."""
+    def test_haiku_is_not_subject_to_inert_key_stripping(self) -> None:
+        """Per-model Haiku validation belongs in provider-anthropic, not the router."""
         assert all(r.model_marker != "haiku" for r in INERT_CONFIG_RULES)
         assert inert_config_rule("anthropic", "claude-haiku-5-5", "reasoning_effort") is None
+        assert inert_config_rule("anthropic", "claude-haiku-5-6", "reasoning_effort") is None
 
-    def test_haiku_refusal_and_gemini_stripping_remain_distinct(self) -> None:
-        from amplifier_module_hooks_routing.haiku_compatibility import HaikuCompatibilityError
-
+    def test_only_gemini_inert_effort_is_stripped_while_haiku_passes_through(self) -> None:
         matrix = {
             "roles": {
                 "reasoning": {
@@ -112,12 +111,12 @@ class TestRuleTable:
                     "candidates": [
                         {
                             "provider": "anthropic",
-                            "model": "claude-haiku-4-5",
+                            "model": "claude-haiku-5-6",
                             "config": {"reasoning_effort": "high"},
                         },
                         {
                             "provider": "gemini",
-                            "model": "gemini-3-pro-preview",
+                            "model": "gemini-4-neon",
                             "config": {"reasoning_effort": "high"},
                         },
                     ],
@@ -125,13 +124,15 @@ class TestRuleTable:
             }
         }
         errors = validate_matrix_inert_config(matrix)
-        assert len(errors) == 2, errors
-        assert any("thinking_budget_tokens" in e for e in errors)  # haiku's fix
-        assert any("thinking_level" in e for e in errors)  # gemini's fix
+        assert len(errors) == 1, errors
+        assert "thinking_level" in errors[0]
 
-        with pytest.raises(HaikuCompatibilityError, match="haiku_effort_unsupported"):
-            strip_inert_config(matrix)
-        assert matrix["roles"]["reasoning"]["candidates"][0]["config"] == {"reasoning_effort": "high"}
+        cleaned, stripped_errors = strip_inert_config(matrix)
+        assert len(stripped_errors) == 1
+        assert cleaned["roles"]["reasoning"]["candidates"][0]["config"] == {
+            "reasoning_effort": "high"
+        }
+        assert cleaned["roles"]["reasoning"]["candidates"][1]["config"] == {}
 
 
 # ---------------------------------------------------------------------------

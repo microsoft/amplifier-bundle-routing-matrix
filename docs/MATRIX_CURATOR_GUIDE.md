@@ -297,60 +297,31 @@ Only include `config` when a candidate genuinely needs different parameters from
 > there, and extend them there when providers add keys or values.
 
 > **A legal value is not the same as an honoured one.** Provider-wide choice
-> metadata cannot qualify a concrete model/backend. Haiku compatibility now
-> refuses incompatible explicit settings instead of erasing them; Gemini's
-> provider-wide inert-key stripping remains separate.
+> metadata cannot qualify a concrete model/backend. Per-model Haiku wire
+> validation is owned by `provider-anthropic`; Gemini's provider-wide inert-key
+> stripping remains separate.
 
 ### Haiku version and backend compatibility
 
-`haiku_compatibility.py` is the shared loader/clamp/resolver/catalog truth:
+Haiku wire behavior (enforced by `provider-anthropic`):
 
 | Concrete target | Effort | Manual thinking |
 | --- | --- | --- |
-| native Anthropic `claude-haiku-5-5` | `low`, `medium`, `high`, `xhigh`, `max` through provider `output_config` | budget knobs and `between_tools` refused; adaptive on by default |
-| native Anthropic `claude-haiku-4-5` / `claude-haiku-4-5-20251001` | refused; no native effort | legacy budget permitted |
-| unknown/future IDs, aliases, or unqualified backends | explicit effort refused with `haiku_compatibility_unknown` | explicit manual knobs refused with the same unknown code |
+| native Anthropic `claude-haiku-5-5` / `claude-haiku-5-6`+ | `low`, `medium`, `high`, `xhigh`, `max` through provider `output_config` | adaptive thinking; wire validation owned by `provider-anthropic` |
+| native Anthropic `claude-haiku-4-5` / `claude-haiku-4-5-20251001` | no native effort | legacy manual budget permitted by `provider-anthropic` |
 
-An unset effort stays unset in the plan; native 5.5's medium default belongs to
-the updated provider, not routing. Literal `default`, `none` and `minimal` are
-not aliases for unset. Copilot model spelling does not establish Anthropic native
-protocol. These guards do not attest the installed provider's request encoder;
-provider/full-stack qualification is separate.
-
-The guard checks scalar thinking modes and the expert
-`extra_request_params.thinking` / `extra_request_params.output_config.effort`
-encoders as well as scalar effort/budget knobs. Explicit thinking disable with
-`xhigh`/`max` is refused on native 5.5. A present `extended_thinking: null`
-disables computed thinking just like `false`; omission retains adaptive thinking
-and all five efforts. Qualified expert `thinking.type: adaptive` overrides that
-lower-precedence disable; expert `disabled` retains the restriction. Other `None`
-clears remain distinct from literal `default`/`none`. Caller inheritance also
-clones an effective expert effort override after concrete selection; it does not
-deep-merge a branch the preference
-replaced. An explicit expert output-config clear is reported as unhonored effort,
-not a false applied-effort claim.
-
-Nested thinking `mode` is not a synonym for the provider-wire `type`
-discriminator. A non-`None` nested mode, unknown discriminator, malformed leaf
-or conflicting scalar/type representation raises
-`haiku_thinking_representation_unknown`, with or without effort or matching
-choice metadata. Expert thinking must be a type-bearing object or an explicit
-clear, not a scalar mode. Empty objects remain unqualified in choice evidence.
-This is conservative routing refusal, not a new provider encoding claim.
-The snapshot allowlist has closed scalar leaf shapes and retains `None` clears;
-see [catalog-api](catalog-api.md#exact-input-shapes). Literal dotted config keys
+Per-model Anthropic/Haiku wire validation is owned by `provider-anthropic`, not
+duplicated inside `hooks-routing` (the former `haiku_compatibility.py` allowlist
+was retired so future Haiku releases like `claude-haiku-5-6` resolve cleanly via
+`claude-haiku-*`). Unset effort stays unset in the plan so the provider applies
+its default. Caller inheritance clones any effective nested
+`extra_request_params.output_config.effort` override after concrete selection
+without resurrecting explicitly cleared branches, and deferred arbitrary
+instance IDs still finish provider-wide Gemini inert-key stripping after
+concrete module provenance is known. The snapshot `compatibility_config`
+allowlist retains closed scalar leaf shapes and `None` clears; see
+[catalog-api](catalog-api.md#exact-input-shapes). Literal dotted config keys
 never borrow structurally qualified choice metadata, even at equal values.
-
-Globs and arbitrary instance IDs defer loader checks until resolution supplies
-the concrete model and exact mounted-module provenance. The resolver checks the
-selected mount config after applying the same shallow preference overrides as
-Foundation. A stale inherited 32000 budget therefore cannot reach native 5.5.
-Even a policy handle named `gemini` can identify a native Anthropic mount:
-loader model checks are not backend proof. Deferred generic globs finish
-applicable Gemini inert-key stripping after actual module/model resolution.
-`HaikuCompatibilityError` carries a stable `code`, `model`, and `key`; it does not
-permit candidate/role fallback. Remove an incompatible custom setting explicitly
-or pin a qualified target; nothing silently clears expert/caller intent.
 
 #### October 9 native wildcard upgrade (supersedes October 7 pins)
 
@@ -367,24 +338,16 @@ With a synthetic catalog containing native 4.5, its dated snapshot and 5.5:
 
 This restores automatic family selection for seven native candidates, with no
 fixed budget or effort. On 4.5-only inventories the glob selects native 4.5,
-including `claude-haiku-4-5-20251001` when only the dated ID is listed. The updated
-provider uses manual thinking with default budget 32000 for 4.5 and adaptive
-thinking for 5.5; unset 5.5 effort retains the vendor medium default.
-
-This is **not unchanged resolution**: mixed inventories now select 5.5. The
-fixed-roster golden fixture changes only six selected native Haiku configs to
-`extended_thinking: true`; economy vision still selects its unchanged Copilot
-predecessor in that roster. Role order and unrelated efforts remain unchanged.
-Explicit 4.5 pins/manual budgets and exact 5.5 candidates with valid effort remain
-intact. An inherited/custom manual budget on selected 5.5 still raises
-`HaikuCompatibilityError` before candidate/role fallback; routing does not erase
-the budget or downgrade to 4.5.
+including `claude-haiku-4-5-20251001` when only the dated ID is listed; on 5.5+
+inventories it tracks the latest listed Haiku. Explicit 4.5 pins/manual budgets
+and exact 5.5+ candidates with valid effort remain intact; per-model wire
+compatibility is enforced by `provider-anthropic`.
 
 Users adopt this through updated routing and provider versions when the shipped
 matrix wins loading. A shadowing custom matrix keeps its policy; saved pins and
-preferences are not rewritten. The wildcard does not qualify hypothetical future
-versions. Automatic selection is not a comparative quality/cost win, native
-computer-use acceptance, entitlement proof or evidence of deployed adoption.
+preferences are not rewritten. Automatic selection is not a comparative
+quality/cost win, native computer-use acceptance, entitlement proof or evidence
+of deployed adoption.
 
 ---
 

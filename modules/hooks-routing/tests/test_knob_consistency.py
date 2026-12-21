@@ -439,15 +439,32 @@ class TestPlanCandidatesEffortMode:
         )
         assert REASONING_CANDIDATES == before
 
-    def test_haiku_glob_keeps_effort_for_concrete_validation(self) -> None:
+    def test_haiku_glob_inherits_caller_effort(self) -> None:
         haiku = [{"provider": "anthropic", "model": "claude-haiku-*"}]
         caller = CallerContext(
-            family="anthropic", model="claude-sonnet-5", effort="medium"
+            family="anthropic", model="claude-sonnet-5-6", effort="medium"
         )
         planned, record = plan_candidates(
             "fast", haiku, caller, _preset(inherit="effort"), None
         )
         assert planned[0]["config"][CANONICAL_EFFORT_KEY] == "medium"
+        assert record is not None
+        assert record.honored is True
+        assert record.reason == "effort inherited"
+
+    def test_explicit_effort_unsupported_pattern_strips_effort(self) -> None:
+        target = [{"provider": "anthropic", "model": "legacy-model-1"}]
+        caller = CallerContext(
+            family="anthropic", model="claude-sonnet-5-6", effort="medium"
+        )
+        planned, record = plan_candidates(
+            "fast",
+            target,
+            caller,
+            _preset(inherit="effort", effort_unsupported=("*legacy*",)),
+            None,
+        )
+        assert CANONICAL_EFFORT_KEY not in (planned[0].get("config") or {})
         assert record is not None
         assert record.honored is False
         assert record.reason == "effort unsupported on target model"

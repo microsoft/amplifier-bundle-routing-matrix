@@ -78,7 +78,7 @@ enforcement claims belong in these inputs. `config_choices` is safe choice
 metadata, not configured account values.
 
 `compatibility_config` is a narrow optional snapshot of inherited effort/thinking
-knobs for concrete Haiku checks, **not the account mount config**. Its allowlist is
+knobs for choice-evidence checks, **not the account mount config**. Its allowlist is
 `effort`, `reasoning_effort`, `thinking_budget_tokens`, `thinking_budget`,
 `budget_tokens`, `thinking`, `thinking_mode`, `thinking_type`, `between_tools`,
 `extended_thinking`, `extra_request_params`. `thinking` may be a scalar mode or
@@ -89,19 +89,12 @@ leaves are integers (not booleans); `extended_thinking` is boolean and
 `between_tools` is boolean or string. No leaf accepts a mapping or sequence.
 `None` retains explicit clear semantics at every allowed leaf and branch.
 These are snapshot shapes, not a provider-wire schema or value qualification.
-For concrete Haiku, a non-`None` nested `mode` is unsupported, not translated to
-wire `type`; unknown or omitted discriminators with non-cleared thinking leaves
-and conflicting representations raise
-`haiku_thinking_representation_unknown` even when choice metadata advertises
-them or no effort was supplied. Expert thinking scalars are also unqualified.
-Values are copied/frozen and no default is synthesized. Supply the same relevant
-inherited knobs that runtime will clone; omission describes no supplied knobs,
-not proof about a live mount. Never copy credentials or arbitrary account options.
+Per-model Anthropic/Haiku wire validation is owned by `provider-anthropic`, not
+this library. Values are copied/frozen and no default is synthesized. Supply the
+same relevant inherited knobs that runtime will clone; omission describes no
+supplied knobs, not proof about a live mount. Never copy credentials or arbitrary
+account options.
 
-Both preparation (exact known policy targets) and assessment (actual resolved
-target/mounted module) can raise `HaikuCompatibilityError`. Its `code`, `model`,
-and `key` match runtime refusal; it is not converted to a fallback route. Globs
-and arbitrary instance policy IDs defer validation to concrete resolution.
 Assessment never disables global logging or calls a provider transport.
 
 Native-config choice evidence uses supplied inherited knobs after the same
