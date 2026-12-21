@@ -132,6 +132,10 @@ roles:
         model: gpt-6.2-sol
         config:
           reasoning_effort: high
+      - provider: anthropic
+        model: claude-sonnet-*
+        config:
+          reasoning_effort: medium
       - &pro_general
         provider: gemini
         model: "gemini-[3-9]*-pro-preview"
@@ -199,6 +203,10 @@ roles:
           extra_request_params:
             thinking_config:
               thinking_level: high
+      - provider: anthropic
+        model: claude-sonnet-*
+        config:
+          reasoning_effort: high
       - &pro_coding
         provider: gemini
         model: "gemini-[3-9]*-pro-preview"
@@ -236,6 +244,10 @@ roles:
               thinking_level: high
       - provider: openai
         model: gpt-6.3-astra
+        config:
+          reasoning_effort: high
+      - provider: anthropic
+        model: claude-sonnet-*
         config:
           reasoning_effort: high
       - &pro_ui
@@ -277,6 +289,10 @@ roles:
           extra_request_params:
             thinking_config:
               thinking_level: xhigh
+      - provider: anthropic
+        model: claude-sonnet-*
+        config:
+          reasoning_effort: xhigh
       - &pro_security
         provider: gemini
         model: "gemini-[3-9]*-pro-preview"
@@ -316,6 +332,10 @@ roles:
           extra_request_params:
             thinking_config:
               thinking_level: xhigh
+      - provider: anthropic
+        model: claude-sonnet-*
+        config:
+          reasoning_effort: xhigh
       - &pro_reasoning
         provider: gemini
         model: "gemini-[3-9]*-pro-preview"
@@ -355,6 +375,10 @@ roles:
           extra_request_params:
             thinking_config:
               thinking_level: xhigh
+      - provider: anthropic
+        model: claude-sonnet-*
+        config:
+          reasoning_effort: xhigh
       - &pro_critique
         provider: gemini
         model: "gemini-[3-9]*-pro-preview"
@@ -392,6 +416,10 @@ roles:
               thinking_level: high
       - provider: openai
         model: gpt-6.3-astra
+        config:
+          reasoning_effort: high
+      - provider: anthropic
+        model: claude-sonnet-*
         config:
           reasoning_effort: high
       - &pro_creative
@@ -433,6 +461,10 @@ roles:
         model: gpt-6.3-astra
         config:
           reasoning_effort: high
+      - provider: anthropic
+        model: claude-sonnet-*
+        config:
+          reasoning_effort: high
       - &pro_writing
         provider: gemini
         model: "gemini-[3-9]*-pro-preview"
@@ -472,6 +504,10 @@ roles:
           extra_request_params:
             thinking_config:
               thinking_level: xhigh
+      - provider: anthropic
+        model: claude-sonnet-*
+        config:
+          reasoning_effort: xhigh
       - &pro_research
         provider: gemini
         model: "gemini-[3-9]*-pro-preview"
@@ -511,6 +547,10 @@ roles:
         model: gpt-6.3-astra
         config:
           reasoning_effort: medium
+      - provider: anthropic
+        model: claude-sonnet-*
+        config:
+          reasoning_effort: medium
       - &pro_vision
         provider: gemini
         model: "gemini-[3-9]*-pro-preview"
@@ -539,7 +579,7 @@ roles:
     # Keep agent/tool use on the mainline model; native images are separate.
     candidates:
       - provider: openai
-        model: gpt-6.3-astra
+        model: gpt-6.2-astra
         config:
           image_generation:
             model: gpt-image-2.5-sunburst
@@ -579,6 +619,10 @@ roles:
           extra_request_params:
             thinking_config:
               thinking_level: high
+      - provider: anthropic
+        model: claude-sonnet-*
+        config:
+          reasoning_effort: high
       - &pro_critical
         provider: gemini
         model: "gemini-[3-9]*-pro-preview"

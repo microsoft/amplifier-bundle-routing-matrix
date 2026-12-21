@@ -317,6 +317,10 @@ roles:
           extra_request_params:
             thinking_config:
               thinking_level: high
+      - provider: anthropic
+        model: claude-sonnet-*
+        config:
+          reasoning_effort: high
       - provider: gemini
         model: "gemini-[3-9]*-pro-preview"
         config: &pro_high
@@ -360,6 +364,10 @@ roles:
           extra_request_params:
             thinking_config:
               thinking_level: high
+      - provider: anthropic
+        model: claude-sonnet-*
+        config:
+          reasoning_effort: high
       - provider: gemini
         model: "gemini-[3-9]*-pro-preview"
         config:
@@ -403,6 +411,10 @@ roles:
           extra_request_params:
             thinking_config:
               thinking_level: xhigh
+      - provider: anthropic
+        model: claude-sonnet-*
+        config:
+          reasoning_effort: xhigh
       - provider: gemini
         model: "gemini-[3-9]*-pro-preview"
         config:
@@ -446,6 +458,10 @@ roles:
         model: gpt-6.2-sol
         config:
           reasoning_effort: high
+      - provider: anthropic
+        model: claude-sonnet-*
+        config:
+          reasoning_effort: medium
       - provider: gemini
         model: "gemini-[3-9]*-pro-preview"
         config:
@@ -489,6 +505,10 @@ roles:
         model: gpt-6.2-sol
         config:
           reasoning_effort: high
+      - provider: anthropic
+        model: claude-sonnet-*
+        config:
+          reasoning_effort: medium
       - provider: gemini
         model: "gemini-[3-9]*-pro-preview"
         config:
@@ -530,6 +550,10 @@ roles:
               thinking_level: high
       - provider: openai
         model: gpt-6.3-astra
+        config:
+          reasoning_effort: high
+      - provider: anthropic
+        model: claude-sonnet-*
         config:
           reasoning_effort: high
       - provider: gemini
@@ -661,6 +685,10 @@ roles:
         model: gpt-6.3-astra
         config:
           reasoning_effort: high
+      - provider: anthropic
+        model: claude-sonnet-*
+        config:
+          reasoning_effort: medium
       - provider: gemini
         model: "gemini-[3-9]*-pro-preview"
         config:

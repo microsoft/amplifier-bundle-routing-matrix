@@ -50,7 +50,7 @@ async def test_luna_selection_tracks_gpt6_without_selecting_fast(name, backend):
     ("gpt-6-luna", 0), ("gpt-6-luna-fast", 0),
     ("gpt-6-sol", 2), ("gpt-6-astra", 2), ("gpt-6-astra-fast", 2),
     ("gpt-6.1-sol", 2), ("gpt-6.2-sol", 2),
-    ("gpt-6.3-astra", 2), ("gpt-6.3-astra-fast", 2), ("gpt-5.6-terra", 1),
+    ("gpt-6.2-astra", 2), ("gpt-6.3-astra", 2), ("gpt-6.3-astra-fast", 2), ("gpt-5.6-terra", 1),
 ])
 def test_current_gpt6_models_are_classified(model, rung):
     preset = parse_preset(matrix("openai"))
@@ -113,7 +113,7 @@ def test_interim_openai_candidates_are_v6_and_terra_is_no_longer_selected():
                 assert "terra" not in candidate["model"]
                 if candidate["provider"] == "openai":
                     assert candidate["model"] in {
-                        "gpt-6.2-sol", "gpt-6.3-astra", "gpt-[6-9]*-luna", "gpt-6-luna",
+                        "gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.3-astra", "gpt-[6-9]*-luna", "gpt-6-luna",
                     }
                     checked += 1
                 if candidate["provider"] == "github-copilot" and candidate["model"].startswith("gpt-"):
@@ -185,7 +185,7 @@ async def test_derived_exact_fallback_prefers_instance_id_over_conflicting_id():
 async def test_december_2026_refresh_resolves_claude_56_astra_63_and_gemini_4():
     mounted = {
         "anthropic": provider(["claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5"]),
-        "openai": provider(["gpt-6.3-astra", "gpt-6.2-sol", "gpt-6-luna"]),
+        "openai": provider(["gpt-6.3-astra", "gpt-6.2-astra", "gpt-6.2-sol", "gpt-6-luna"]),
         "gemini": provider([
             "gemini-4-neon", "gemini-4-argon", "gemini-4-hydrogen",
             "gemini-4-neon-preview", "gemini-omni-neon",
@@ -210,7 +210,7 @@ async def test_december_2026_refresh_resolves_claude_56_astra_63_and_gemini_4():
         "writing": ("anthropic", "claude-opus-5-6"),
         "research": ("anthropic", "claude-opus-5-6"),
         "vision": ("gemini", "gemini-4-neon"),
-        "image-gen": ("openai", "gpt-6.3-astra"),
+        "image-gen": ("openai", "gpt-6.2-astra"),
         "critical-ops": ("anthropic", "claude-opus-5-6"),
     }
     for role, expected in quality_expected.items():
@@ -276,3 +276,67 @@ def test_copilot_claude_pins_held_at_55():
                     assert candidate["model"] in {
                         "claude-opus-5.5", "claude-sonnet-5.5", "claude-haiku-5.5",
                     }, f"{path.name}/{role}: unexpected copilot pin {candidate['model']}"
+
+
+@pytest.mark.parametrize("name", ["balanced", "quality"])
+def test_every_opus_role_retains_lower_priority_sonnet_fallback(name):
+    roles = matrix(name)["roles"]
+    for role, definition in roles.items():
+        candidates = definition["candidates"]
+        opus_indices = [
+            idx for idx, c in enumerate(candidates)
+            if c["provider"] == "anthropic" and c["model"] == "claude-opus-*"
+        ]
+        if not opus_indices:
+            continue
+        sonnet_indices = [
+            idx for idx, c in enumerate(candidates)
+            if c["provider"] == "anthropic" and c["model"] == "claude-sonnet-*"
+        ]
+        assert sonnet_indices and sonnet_indices[-1] > opus_indices[0], (
+            f"{name}/{role}: anthropic/claude-opus-* must retain a lower-priority "
+            "anthropic/claude-sonnet-* fallback for Sonnet-only inventories"
+        )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "name,opus_roles,fast_expected",
+    [
+        (
+            "balanced",
+            {"security-audit", "reasoning", "critique", "creative", "writing", "research", "critical-ops"},
+            "claude-haiku-5-5",
+        ),
+        (
+            "quality",
+            {
+                "general", "coding", "ui-coding", "security-audit", "reasoning",
+                "critique", "creative", "writing", "research", "vision", "critical-ops",
+            },
+            "claude-sonnet-5-6",
+        ),
+    ],
+)
+async def test_anthropic_opus_wins_with_full_inventory_and_sonnet_fallback_covers_sonnet_only(
+    name, opus_roles, fast_expected,
+):
+    roles = matrix(name)["roles"]
+    coordinator = SimpleNamespace(config={"providers": [
+        {"module": "provider-anthropic", "instance_id": "anthropic", "config": {}}
+    ]})
+    full = {"anthropic": provider(["claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5"])}
+    sonnet_only = {"anthropic": provider(["claude-sonnet-5-6", "claude-haiku-5-5"])}
+
+    for role in roles:
+        if role == "image-gen":
+            continue
+        full_res = await resolve_model_role([role], roles, full, coordinator=coordinator)
+        expected_full = fast_expected if role == "fast" else (
+            "claude-opus-5-6" if role in opus_roles else "claude-sonnet-5-6"
+        )
+        assert full_res and full_res[0]["model"] == expected_full, f"{name}/{role} full"
+
+        sonnet_res = await resolve_model_role([role], roles, sonnet_only, coordinator=coordinator)
+        expected_sonnet = fast_expected if role == "fast" else "claude-sonnet-5-6"
+        assert sonnet_res and sonnet_res[0]["model"] == expected_sonnet, f"{name}/{role} sonnet-only"

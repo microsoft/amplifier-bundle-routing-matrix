@@ -18,7 +18,7 @@ IMAGE_MATRICES = ("balanced", "quality", "economy", "gemini", "openai", "openai-
 
 # Ordinary tool-using model families, separate from native image-only models.
 MAINLINE_MODELS = {
-    "openai": {"gpt-6.2-sol", "gpt-6.3-astra", "gpt-6-luna"},
+    "openai": {"gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.3-astra", "gpt-6-luna"},
     "gemini": {
         "gemini-4-neon", "gemini-4-argon", "gemini-4-hydrogen",
         "gemini-3.1-pro-preview", "gemini-3.1-pro",
@@ -51,7 +51,7 @@ def image_candidates(name):
     "name,controller,image_model,providers",
     [
         ("balanced", "gpt-6.2-sol", "gpt-image-2.5-flare", ["openai"] + ["gemini"] * 6),
-        ("quality", "gpt-6.3-astra", "gpt-image-2.5-sunburst", ["openai"] + ["gemini"] * 6),
+        ("quality", "gpt-6.2-astra", "gpt-image-2.5-sunburst", ["openai"] + ["gemini"] * 6),
         ("economy", "gpt-6-luna", "gpt-image-2.5-flare", ["openai", "gemini", "gemini"]),
     ],
 )

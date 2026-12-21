@@ -865,7 +865,7 @@
     "image-gen": [
       {
         "config": {},
-        "model": "gpt-6.3-astra",
+        "model": "gpt-6.2-astra",
         "provider": "openai"
       }
     ],
