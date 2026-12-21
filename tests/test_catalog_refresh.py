@@ -30,7 +30,7 @@ def provider(ids):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("backend", ["openai", "openai-chatgpt"])
-@pytest.mark.parametrize("name", ["balanced", "quality", "economy", "openai"])
+@pytest.mark.parametrize("name", ["balanced", "economy", "openai"])
 async def test_luna_selection_tracks_gpt6_without_selecting_fast(name, backend):
     data = matrix(name)
     mounted = {backend: provider(["gpt-5.6-luna", "gpt-6-luna", "gpt-6-luna-fast"])}
@@ -49,7 +49,8 @@ async def test_luna_selection_tracks_gpt6_without_selecting_fast(name, backend):
 @pytest.mark.parametrize("model,rung", [
     ("gpt-6-luna", 0), ("gpt-6-luna-fast", 0),
     ("gpt-6-sol", 2), ("gpt-6-astra", 2), ("gpt-6-astra-fast", 2),
-    ("gpt-6.1-sol", 2), ("gpt-5.6-terra", 1),
+    ("gpt-6.1-sol", 2), ("gpt-6.2-sol", 2),
+    ("gpt-6.3-astra", 2), ("gpt-6.3-astra-fast", 2), ("gpt-5.6-terra", 1),
 ])
 def test_current_gpt6_models_are_classified(model, rung):
     preset = parse_preset(matrix("openai"))
@@ -111,7 +112,9 @@ def test_interim_openai_candidates_are_v6_and_terra_is_no_longer_selected():
             for candidate in role["candidates"]:
                 assert "terra" not in candidate["model"]
                 if candidate["provider"] == "openai":
-                    assert candidate["model"] in {"gpt-6.1-sol", "gpt-[6-9]*-luna", "gpt-6-luna", "gpt-6-astra"}
+                    assert candidate["model"] in {
+                        "gpt-6.2-sol", "gpt-6.3-astra", "gpt-[6-9]*-luna", "gpt-6-luna",
+                    }
                     checked += 1
                 if candidate["provider"] == "github-copilot" and candidate["model"].startswith("gpt-"):
                     assert candidate["model"] in {"gpt-6.2-sol", "gpt-6-luna"}
@@ -176,3 +179,100 @@ async def test_derived_exact_fallback_prefers_instance_id_over_conflicting_id():
     assert child["providers"][1]["config"]["default_model"] == "gpt-6-luna-fast"
     assert child["providers"][1]["config"]["priority"] == 0
     assert child["providers"][0]["config"]["priority"] > 0
+
+
+@pytest.mark.asyncio
+async def test_december_2026_refresh_resolves_claude_56_astra_63_and_gemini_4():
+    mounted = {
+        "anthropic": provider(["claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5"]),
+        "openai": provider(["gpt-6.3-astra", "gpt-6.2-sol", "gpt-6-luna"]),
+        "gemini": provider([
+            "gemini-4-neon", "gemini-4-argon", "gemini-4-hydrogen",
+            "gemini-4-neon-preview", "gemini-omni-neon",
+            "gemini-3.8-flash", "gemini-3.1-pro-preview",
+        ]),
+    }
+    coordinator = SimpleNamespace(config={"providers": [
+        {"module": f"provider-{name}", "instance_id": name, "config": {}}
+        for name in mounted
+    ]})
+
+    quality_roles = matrix("quality")["roles"]
+    quality_expected = {
+        "general": ("gemini", "gemini-4-neon"),
+        "fast": ("openai", "gpt-6.2-sol"),
+        "coding": ("anthropic", "claude-opus-5-6"),
+        "ui-coding": ("anthropic", "claude-opus-5-6"),
+        "security-audit": ("anthropic", "claude-opus-5-6"),
+        "reasoning": ("anthropic", "claude-opus-5-6"),
+        "critique": ("anthropic", "claude-opus-5-6"),
+        "creative": ("anthropic", "claude-opus-5-6"),
+        "writing": ("anthropic", "claude-opus-5-6"),
+        "research": ("anthropic", "claude-opus-5-6"),
+        "vision": ("gemini", "gemini-4-neon"),
+        "image-gen": ("openai", "gpt-6.3-astra"),
+        "critical-ops": ("anthropic", "claude-opus-5-6"),
+    }
+    for role, expected in quality_expected.items():
+        res = await resolve_model_role([role], quality_roles, mounted, coordinator=coordinator)
+        assert (res[0]["provider"], res[0]["model"]) == expected, f"quality/{role}"
+
+    balanced_roles = matrix("balanced")["roles"]
+    balanced_expected = {
+        "general": ("gemini", "gemini-4-neon"),
+        "fast": ("openai", "gpt-6-luna"),
+        "coding": ("anthropic", "claude-sonnet-5-6"),
+        "ui-coding": ("anthropic", "claude-sonnet-5-6"),
+        "security-audit": ("anthropic", "claude-opus-5-6"),
+        "reasoning": ("anthropic", "claude-opus-5-6"),
+        "critique": ("anthropic", "claude-opus-5-6"),
+        "creative": ("anthropic", "claude-opus-5-6"),
+        "writing": ("anthropic", "claude-opus-5-6"),
+        "research": ("anthropic", "claude-opus-5-6"),
+        "vision": ("gemini", "gemini-4-neon"),
+        "image-gen": ("openai", "gpt-6.2-sol"),
+        "critical-ops": ("anthropic", "claude-opus-5-6"),
+    }
+    for role, expected in balanced_expected.items():
+        res = await resolve_model_role([role], balanced_roles, mounted, coordinator=coordinator)
+        assert (res[0]["provider"], res[0]["model"]) == expected, f"balanced/{role}"
+
+
+@pytest.mark.asyncio
+async def test_gemini_4_globs_fall_back_to_gemini_3_when_absent():
+    roles = matrix("gemini")["roles"]
+    gemini_4_only = {"gemini": provider(["gemini-4-neon", "gemini-4-argon", "gemini-4-hydrogen"])}
+    gemini_3_only = {"gemini": provider(["gemini-3.8-flash", "gemini-3.1-pro-preview"])}
+
+    assert (await resolve_model_role(["general"], roles, gemini_4_only))[0]["model"] == "gemini-4-neon"
+    assert (await resolve_model_role(["reasoning"], roles, gemini_4_only))[0]["model"] == "gemini-4-argon"
+    assert (await resolve_model_role(["fast"], roles, gemini_4_only))[0]["model"] == "gemini-4-hydrogen"
+
+    assert (await resolve_model_role(["general"], roles, gemini_3_only))[0]["model"] == "gemini-3.1-pro-preview"
+    assert (await resolve_model_role(["reasoning"], roles, gemini_3_only))[0]["model"] == "gemini-3.1-pro-preview"
+    assert (await resolve_model_role(["fast"], roles, gemini_3_only))[0]["model"] == "gemini-3.8-flash"
+
+
+def test_quality_openai_efforts_never_invert_below_balanced():
+    order = {"none": 0, "minimal": 1, "low": 2, "medium": 3, "high": 4, "xhigh": 5, "max": 6}
+    quality_roles = matrix("quality")["roles"]
+    balanced_roles = matrix("balanced")["roles"]
+    for role in quality_roles:
+        if role == "image-gen":
+            continue
+        q_openai = next(c for c in quality_roles[role]["candidates"] if c["provider"] == "openai")
+        b_openai = next(c for c in balanced_roles[role]["candidates"] if c["provider"] == "openai")
+        q_eff = q_openai["config"]["reasoning_effort"]
+        b_eff = b_openai["config"]["reasoning_effort"]
+        assert order[q_eff] >= order[b_eff], f"{role}: quality {q_eff} < balanced {b_eff}"
+
+
+def test_copilot_claude_pins_held_at_55():
+    for path in (ROOT / "routing").glob("*.yaml"):
+        data = yaml.safe_load(path.read_text())
+        for role, definition in data["roles"].items():
+            for candidate in definition["candidates"]:
+                if candidate["provider"] == "github-copilot" and candidate["model"].startswith("claude-"):
+                    assert candidate["model"] in {
+                        "claude-opus-5.5", "claude-sonnet-5.5", "claude-haiku-5.5",
+                    }, f"{path.name}/{role}: unexpected copilot pin {candidate['model']}"

@@ -18,8 +18,9 @@ IMAGE_MATRICES = ("balanced", "quality", "economy", "gemini", "openai", "openai-
 
 # Ordinary tool-using model families, separate from native image-only models.
 MAINLINE_MODELS = {
-    "openai": {"gpt-6.1-sol", "gpt-6-astra", "gpt-6-luna"},
+    "openai": {"gpt-6.2-sol", "gpt-6.3-astra", "gpt-6-luna"},
     "gemini": {
+        "gemini-4-neon", "gemini-4-argon", "gemini-4-hydrogen",
         "gemini-3.1-pro-preview", "gemini-3.1-pro",
         "gemini-3.1-pro-preview-01-2027", "gemini-3.1-pro-preview-2027-01-01",
         "gemini-3.1-pro-preview-01-01", "gemini-3.1-pro-preview-001",
@@ -49,8 +50,8 @@ def image_candidates(name):
 @pytest.mark.parametrize(
     "name,controller,image_model,providers",
     [
-        ("balanced", "gpt-6.1-sol", "gpt-image-2.5-flare", ["openai"] + ["gemini"] * 6),
-        ("quality", "gpt-6-astra", "gpt-image-2.5-sunburst", ["openai"] + ["gemini"] * 6),
+        ("balanced", "gpt-6.2-sol", "gpt-image-2.5-flare", ["openai"] + ["gemini"] * 6),
+        ("quality", "gpt-6.3-astra", "gpt-image-2.5-sunburst", ["openai"] + ["gemini"] * 6),
         ("economy", "gpt-6-luna", "gpt-image-2.5-flare", ["openai", "gemini", "gemini"]),
     ],
 )
@@ -166,7 +167,7 @@ def test_openai_profiles_preserve_scope_presets_and_non_image_roles():
     assert image_candidates("openai") == [
         {
             "provider": "openai",
-            "model": "gpt-6.1-sol",
+            "model": "gpt-6.2-sol",
             "config": {
                 "reasoning_effort": "high",
                 "image_generation": {"model": "gpt-image-2.5-flare", "transport": "responses"},
@@ -177,7 +178,7 @@ def test_openai_profiles_preserve_scope_presets_and_non_image_roles():
 
 def test_subscription_profile_does_not_gain_native_api_image_config():
     assert image_candidates("openai-chatgpt") == [
-        {"provider": "openai", "model": "gpt-6.1-sol", "config": {"reasoning_effort": "high"}}
+        {"provider": "openai", "model": "gpt-6.2-sol", "config": {"reasoning_effort": "high"}}
     ]
 
 

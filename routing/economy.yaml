@@ -4,13 +4,13 @@
 # The routing hook tries candidates top-to-bottom, using the first
 # that matches an installed provider.
 #
-# Philosophy: budget-first. Prefer cheap tier (Haiku, *-luna, Flash,
-# Flash-Lite) for utility roles. Reserve Sonnet / Sol 6.1
+# Philosophy: budget-first. Prefer cheap tier (Haiku, *-luna, Hydrogen, Flash,
+# Flash-Lite) for utility roles. Reserve Sonnet / Sol 6.2 / Gemini 4 Neon
 # for quality-sensitive roles like security-audit, critique,
 # creative, writing, research.
 #
-# 2026-10-02: approved opportunistic Terra -> Sol 6.1 migration keeps existing
-# role efforts but raises the model tier. Proper quality/cost evals follow.
+# 2026-12-21: Upgrade Sol pins to gpt-6.2-sol and add Gemini 4 Hydrogen/Neon
+# ahead of legacy Gemini 3 Flash/Pro fallbacks. Copilot pins stay untouched.
 #
 # 2026-12-05: Copilot general, coding and ui-coding use gpt-6-luna.
 #
@@ -127,7 +127,7 @@
 
 name: economy
 description: "Budget-first routing. Cheap tier for utility roles, mid-tier where quality matters."
-updated: "2026-12-05"
+updated: "2026-12-21"
 
 roles:
   general:
@@ -142,6 +142,12 @@ roles:
         # Provider selects manual/default 32000 on 4.5, adaptive on 5.5.
         config:
           extended_thinking: true
+      - provider: gemini
+        model: "gemini-[4-9]*-hydrogen"
+        config:
+          extra_request_params:
+            thinking_config:
+              thinking_level: medium
       - provider: gemini
         model: "gemini-[3-9]*-flash-lite"
       - provider: gemini
@@ -169,6 +175,12 @@ roles:
         # Provider selects manual/default 32000 on 4.5, adaptive on 5.5.
         config:
           extended_thinking: true
+      - provider: gemini
+        model: "gemini-[4-9]*-hydrogen"
+        config:
+          extra_request_params:
+            thinking_config:
+              thinking_level: low
       - provider: gemini
         model: "gemini-[3-9]*-flash-lite"
       - provider: gemini
@@ -200,6 +212,12 @@ roles:
         config:
           extended_thinking: true
       - provider: gemini
+        model: "gemini-[4-9]*-hydrogen"
+        config:
+          extra_request_params:
+            thinking_config:
+              thinking_level: medium
+      - provider: gemini
         model: "gemini-[3-9]*-flash"
         config:
           extra_request_params:
@@ -225,6 +243,12 @@ roles:
         config:
           extended_thinking: true
       - provider: gemini
+        model: "gemini-[4-9]*-hydrogen"
+        config:
+          extra_request_params:
+            thinking_config:
+              thinking_level: medium
+      - provider: gemini
         model: "gemini-[3-9]*-flash"
         config:
           extra_request_params:
@@ -239,13 +263,19 @@ roles:
     description: "Vulnerability assessment, attack surface analysis, code auditing"
     candidates:
       - provider: openai
-        model: gpt-6.1-sol
+        model: gpt-6.2-sol
         config:
           reasoning_effort: high
       - provider: anthropic
         model: claude-sonnet-*
         config:
           reasoning_effort: high
+      - provider: gemini
+        model: "gemini-[4-9]*-neon"
+        config:
+          extra_request_params:
+            thinking_config:
+              thinking_level: high
       - &pro_security
         provider: gemini
         model: "gemini-[3-9]*-pro-preview"
@@ -272,13 +302,19 @@ roles:
     description: "Deep architectural reasoning, system design, complex multi-step analysis"
     candidates:
       - provider: openai
-        model: gpt-6.1-sol
+        model: gpt-6.2-sol
         config:
           reasoning_effort: medium
       - provider: anthropic
         model: claude-sonnet-*
         config:
           reasoning_effort: medium
+      - provider: gemini
+        model: "gemini-[4-9]*-neon"
+        config:
+          extra_request_params:
+            thinking_config:
+              thinking_level: high
       - &pro_reasoning
         provider: gemini
         model: "gemini-[3-9]*-pro-preview"
@@ -309,13 +345,19 @@ roles:
     description: "Analytical evaluation — finding flaws in existing work, not generating solutions"
     candidates:
       - provider: openai
-        model: gpt-6.1-sol
+        model: gpt-6.2-sol
         config:
           reasoning_effort: xhigh
       - provider: anthropic
         model: claude-sonnet-*
         config:
           reasoning_effort: xhigh
+      - provider: gemini
+        model: "gemini-[4-9]*-neon"
+        config:
+          extra_request_params:
+            thinking_config:
+              thinking_level: high
       - &pro_critique
         provider: gemini
         model: "gemini-[3-9]*-pro-preview"
@@ -342,13 +384,19 @@ roles:
     description: "Design direction, aesthetic judgment, high-quality creative output"
     candidates:
       - provider: openai
-        model: gpt-6.1-sol
+        model: gpt-6.2-sol
         config:
           reasoning_effort: medium
       - provider: anthropic
         model: claude-sonnet-*
         config:
           reasoning_effort: medium
+      - provider: gemini
+        model: "gemini-[4-9]*-neon"
+        config:
+          extra_request_params:
+            thinking_config:
+              thinking_level: medium
       - &pro_creative
         provider: gemini
         model: "gemini-[3-9]*-pro-preview"
@@ -375,13 +423,19 @@ roles:
     description: "Long-form content — documentation, marketing, case studies, storytelling"
     candidates:
       - provider: openai
-        model: gpt-6.1-sol
+        model: gpt-6.2-sol
         config:
           reasoning_effort: medium
       - provider: anthropic
         model: claude-sonnet-*
         config:
           reasoning_effort: medium
+      - provider: gemini
+        model: "gemini-[4-9]*-neon"
+        config:
+          extra_request_params:
+            thinking_config:
+              thinking_level: medium
       - &pro_writing
         provider: gemini
         model: "gemini-[3-9]*-pro-preview"
@@ -408,13 +462,19 @@ roles:
     description: "Deep investigation, information synthesis across multiple sources"
     candidates:
       - provider: openai
-        model: gpt-6.1-sol
+        model: gpt-6.2-sol
         config:
           reasoning_effort: medium
       - provider: anthropic
         model: claude-sonnet-*
         config:
           reasoning_effort: medium
+      - provider: gemini
+        model: "gemini-[4-9]*-neon"
+        config:
+          extra_request_params:
+            thinking_config:
+              thinking_level: high
       - &pro_research
         provider: gemini
         model: "gemini-[3-9]*-pro-preview"
@@ -440,6 +500,12 @@ roles:
   vision:
     description: "Understanding visual input — screenshots, diagrams, UI mockups"
     candidates:
+      - provider: gemini
+        model: "gemini-[4-9]*-hydrogen"
+        config:
+          extra_request_params:
+            thinking_config:
+              thinking_level: low
       - provider: gemini
         model: "gemini-[3-9]*-flash"
         config:
@@ -489,13 +555,19 @@ roles:
     description: "High-reliability operational tasks — infrastructure, orchestration, coordination"
     candidates:
       - provider: openai
-        model: gpt-6.1-sol
+        model: gpt-6.2-sol
         config:
           reasoning_effort: medium
       - provider: anthropic
         model: claude-sonnet-*
         config:
           reasoning_effort: medium
+      - provider: gemini
+        model: "gemini-[4-9]*-neon"
+        config:
+          extra_request_params:
+            thinking_config:
+              thinking_level: high
       - &pro_critical
         provider: gemini
         model: "gemini-[3-9]*-pro-preview"

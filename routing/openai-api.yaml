@@ -1,7 +1,7 @@
 # Exact-module selection profile; not account consent or dispatch containment.
 name: openai-api
 description: "OpenAI API module only, with the legacy OpenAI role and delegation policy."
-updated: "2026-10-02"
+updated: "2026-12-21"
 provider_module_allowlist: [provider-openai]
 
 preset:
@@ -20,7 +20,7 @@ roles:
     description: "Versatile catch-all, no specialization needed"
     candidates:
       - provider: openai
-        model: gpt-6.1-sol
+        model: gpt-6.2-sol
         config:
           reasoning_effort: high
   fast:
@@ -34,63 +34,63 @@ roles:
     description: "Code generation, implementation, debugging"
     candidates:
       - provider: openai
-        model: gpt-6.1-sol
+        model: gpt-6.2-sol
         config:
           reasoning_effort: high
   ui-coding:
     description: "Frontend/UI code — components, layouts, styling, spatial reasoning"
     candidates:
       - provider: openai
-        model: "gpt-[6-9]*-luna"
+        model: gpt-6.2-sol
         config:
-          reasoning_effort: max
+          reasoning_effort: high
   security-audit:
     description: "Vulnerability assessment, attack surface analysis, code auditing"
     candidates:
       - provider: openai
-        model: gpt-6.1-sol
+        model: gpt-6.3-astra
         config:
           reasoning_effort: xhigh
   reasoning:
     description: "Deep architectural reasoning, system design, complex multi-step analysis"
     candidates:
       - provider: openai
-        model: gpt-6.1-sol
+        model: gpt-6.3-astra
         config:
           reasoning_effort: xhigh
   critique:
     description: "Analytical evaluation — finding flaws in existing work, not generating solutions"
     candidates:
       - provider: openai
-        model: gpt-6.1-sol
+        model: gpt-6.3-astra
         config:
           reasoning_effort: xhigh
   creative:
     description: "Design direction, aesthetic judgment, high-quality creative output"
     candidates:
       - provider: openai
-        model: gpt-6.1-sol
+        model: gpt-6.2-sol
         config:
           reasoning_effort: high
   writing:
     description: "Long-form content — documentation, marketing, case studies, storytelling"
     candidates:
       - provider: openai
-        model: gpt-6.1-sol
+        model: gpt-6.2-sol
         config:
           reasoning_effort: high
   research:
     description: "Deep investigation, information synthesis across multiple sources"
     candidates:
       - provider: openai
-        model: gpt-6.1-sol
+        model: gpt-6.3-astra
         config:
           reasoning_effort: xhigh
   vision:
     description: "Understanding visual input — screenshots, diagrams, UI mockups"
     candidates:
       - provider: openai
-        model: gpt-6.1-sol
+        model: gpt-6.2-sol
         config:
           reasoning_effort: medium
   image-gen:
@@ -98,7 +98,7 @@ roles:
     # The profile's exact provider-openai module constraint remains in force.
     candidates:
       - provider: openai
-        model: gpt-6.1-sol
+        model: gpt-6.2-sol
         config:
           reasoning_effort: high
           image_generation:
@@ -108,6 +108,6 @@ roles:
     description: "High-reliability operational tasks — infrastructure, orchestration, coordination"
     candidates:
       - provider: openai
-        model: gpt-6.1-sol
+        model: gpt-6.3-astra
         config:
           reasoning_effort: xhigh

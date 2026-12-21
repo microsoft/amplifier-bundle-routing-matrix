@@ -263,8 +263,8 @@ def test_resolution_is_byte_identical_to_pre_feature(matrix_name: str) -> None:
     golden = _load_golden()[matrix_name]
     current = asyncio.run(_snapshot())[matrix_name]
     image_revision = {
-        "balanced.yaml": ("openai", "gpt-6.1-sol"),
-        "quality.yaml": ("openai", "gpt-6-astra"),
+        "balanced.yaml": ("openai", "gpt-6.2-sol"),
+        "quality.yaml": ("openai", "gpt-6.3-astra"),
         "economy.yaml": ("openai", "gpt-6-luna"),
         "gemini.yaml": ("gemini", "gemini-3-pro-preview"),
     }

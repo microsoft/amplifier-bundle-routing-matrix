@@ -230,7 +230,7 @@ async def main():
         module=provider.module, instance_id=provider.instance_id,
         binding_id=provider.binding_id, binding_revision=provider.binding_revision,
         revision="inventory-v1", state="fresh_complete",
-        models=("gpt-6.1-sol", "gpt-6-luna"),  # Hypothetical membership, not a live claim.
+        models=("gpt-6.2-sol", "gpt-6.3-astra", "gpt-6-luna"),  # Hypothetical membership, not a live claim.
     )
     inputs = AssessmentInputs(
         providers=(provider,), catalogs=(inventory,),
