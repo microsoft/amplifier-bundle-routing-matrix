@@ -502,7 +502,7 @@ roles:
     # Keep agent/tool use on the mainline model; native images are separate.
     candidates:
       - provider: openai
-        model: gpt-6.2-astra
+        model: gpt-6.3-astra
         config:
           image_generation:
             model: gpt-image-2.5-sunburst
