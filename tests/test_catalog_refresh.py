@@ -210,7 +210,7 @@ async def test_december_2026_refresh_resolves_claude_56_astra_63_and_gemini_4():
         "writing": ("anthropic", "claude-opus-5-6"),
         "research": ("anthropic", "claude-opus-5-6"),
         "vision": ("gemini", "gemini-4-neon"),
-        "image-gen": ("openai", "gpt-6.2-astra"),
+        "image-gen": ("openai", "gpt-6.3-astra"),
         "critical-ops": ("anthropic", "claude-opus-5-6"),
     }
     for role, expected in quality_expected.items():

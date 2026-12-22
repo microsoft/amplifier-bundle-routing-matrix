@@ -99,7 +99,7 @@ SINGLE_PROVIDER_FAMILIES: dict[str, set[str]] = {
 
 EXPECTED_IMAGE_CONTROLLERS: dict[str, tuple[str, str]] = {
     "balanced.yaml": ("openai", "gpt-6.2-sol"),
-    "quality.yaml": ("openai", "gpt-6.2-astra"),
+    "quality.yaml": ("openai", "gpt-6.3-astra"),
     "economy.yaml": ("openai", "gpt-6-luna"),
     "gemini.yaml": ("gemini", "gemini-3.1-pro-preview"),
     "openai.yaml": ("openai", "gpt-6.2-sol"),
